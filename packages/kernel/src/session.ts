@@ -79,6 +79,8 @@ export class KernelSession {
   /** Textured display meshes by body, with what they were made from (`sig`). */
   private textureCache = new WeakMap<Body, { sig: string; mesh: BodyMesh }>();
   private last: ModelState | null = null;
+  /** Parts read from a kept design (see adopt); theirs to free. */
+  private adopted: ModelState | null = null;
   /** Meshes shared between parts that are copies of each other. */
   private readonly copies: CopyMeshes;
   /** Tessellation tolerance factor (see meshBody); set before the first rebuild. */
@@ -273,8 +275,21 @@ export class KernelSession {
     return this.last;
   }
 
+  /**
+   * Takes the finished parts of a design that was kept (see snapshot.ts) as the model to answer
+   * from, without its steps: the next rebuild builds everything.
+   */
+  adopt(state: ModelState): void {
+    this.engine.clear();
+    this.adopted?.arena.dispose();
+    this.adopted = state;
+    this.last = state;
+  }
+
   dispose(): void {
     this.engine.clear();
+    this.adopted?.arena.dispose();
+    this.adopted = null;
     this.last = null;
   }
 }

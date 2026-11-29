@@ -37,3 +37,4 @@ export {
 export type { WorkerRequest, WorkerResponse } from "./protocol.js";
 export { KernelClient, SupersededError, type RebuildOutput, type RebuildProgress } from "./client.js";
 export { replayTrace } from "./tracking.js";
+export { bytesKey, keepParts, partsState, type KeptPart } from "./snapshot.js";
