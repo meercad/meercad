@@ -2,6 +2,7 @@
  * Project storage: plain .meercad files (open JSON format). In the Mac app they are in a folder the
  * user picks on first launch, in the iPad app in its Documents or iCloud folder (see native.ts).
  */
+import { documentText } from "@meercad/model";
 import type { MeercadDocument } from "@meercad/schema";
 import { nativeFiles } from "./native";
 import { t } from "./i18n";
@@ -72,12 +73,20 @@ interface DesktopApi {
   }>;
   projects: {
     list(): Promise<ProjectMeta[]>;
-    load(id: string): Promise<Project>;
+    /** The Mac app hands the file's `text` instead of `doc`: read here, not copied between processes. */
+    load(id: string): Promise<Project | (Omit<Project, "doc"> & { text: string })>;
     /**
      * `look`: the look the picture shows (LOOK_VERSION), kept with it next to the file (see
      * sharedPicture.ts).
      */
-    save(p: { id: string; doc: MeercadDocument; thumbnail?: string; look?: number }): Promise<void>;
+    save(p: {
+      id: string;
+      doc?: MeercadDocument;
+      /** The file's text (the Mac app): written as it is. */
+      text?: string;
+      thumbnail?: string;
+      look?: number;
+    }): Promise<void>;
     /**
      * Stores a project's picture without touching its file; also next to the file (see
      * sharedPicture.ts), unless `local` (a picture just taken from there).
@@ -153,7 +162,7 @@ interface DesktopApi {
   /** Assistant sessions' own tabs (MCP), see lib/mcpBridge. */
   assistant?: {
     open(p: { session: string; client: string }): Promise<number>;
-    windowOf(session: string): Promise<number | "closed" | "released" | "idle" | null>;
+    windowOf(session: string): Promise<number | "closed" | "released" | "idle" | "crashed" | null>;
     call(window: number, req: unknown): Promise<unknown>;
     /** The assistants' tabs (also sent as "assistant-tabs" when they change). */
     tabs(): Promise<AssistantTab[]>;
@@ -235,7 +244,12 @@ export async function listProjects(): Promise<ProjectMeta[]> {
 }
 
 export async function loadProject(id: string): Promise<Project | undefined> {
-  return files.projects.load(id);
+  const loaded = await files.projects.load(id);
+  if (!loaded || !("text" in loaded)) return loaded;
+
+  const { text, ...project } = loaded;
+
+  return { ...project, doc: JSON.parse(text) as MeercadDocument };
 }
 
 /**
@@ -267,7 +281,9 @@ export async function createProject(name: string, doc: MeercadDocument, folder =
 export async function saveProject(p: Project): Promise<void> {
   return files.projects.save({
     id: p.id,
-    doc: p.doc,
+    // The Mac app gets the file's text: a document handed over as an object is copied piece by
+    // piece on both sides, 40 MB of saved versions after every change.
+    ...(desktop ? { text: documentText(p.doc) } : { doc: p.doc }),
     ...(p.thumbnail ? { thumbnail: p.thumbnail, look: LOOK_VERSION } : {}),
   });
 }

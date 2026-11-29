@@ -226,9 +226,9 @@ export function idleAssistants<T extends { lastCall: number; busy: boolean; pend
 
 /**
  * Why a session has no tab any more: the user closed or took it over, the assistant closed it
- * (close_project), or it sat idle.
+ * (close_project), it sat idle, or its page broke off (out of memory, or a crash).
  */
-export type EndedTab = "closed" | "released" | "idle";
+export type EndedTab = "closed" | "released" | "idle" | "crashed";
 
 /** Sent by the hub, not answered: a session's MCP server exited, or (on connecting) the hub's own session. */
 export interface BridgeEvent {

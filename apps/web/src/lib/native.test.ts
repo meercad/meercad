@@ -193,7 +193,9 @@ describe("project files on the iPad and iPhone", () => {
 
     const list = await files.projects.list();
     expect(list.map((p) => p.id).sort()).toEqual(["Bracket", "Bracket 2", "a-b-c"]);
-    expect((await files.projects.load("Bracket 2")).doc.params["n"]).toBe("2 mm");
+
+    const loaded = (await files.projects.load("Bracket 2")) as { doc: { params: Record<string, unknown> } };
+    expect(loaded.doc.params["n"]).toBe("2 mm");
   });
 
   it("stays on the device when it has projects there already", async () => {
