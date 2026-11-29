@@ -1441,6 +1441,7 @@ async function handle(req: BridgeRequest): Promise<unknown> {
           ...(typeof p["fasteners"] === "boolean" ? { fasteners: p["fasteners"] } : {}),
           ...(typeof p["touchBelow"] === "number" ? { touchBelow: p["touchBelow"] } : {}),
           ...(typeof p["most"] === "number" ? { most: p["most"] } : {}),
+          ...(typeof p["seconds"] === "number" ? { seconds: p["seconds"] } : {}),
         });
       }
 

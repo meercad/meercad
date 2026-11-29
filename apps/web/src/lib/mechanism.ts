@@ -1346,6 +1346,31 @@ export interface SweepPair {
 }
 
 const MAX_SWEEP_POSES = 600;
+/** A sweep answers with what it has after this long (seconds), well inside a request's 15 minutes. */
+export const SWEEP_SECONDS = 240;
+
+/**
+ * The order in which a sweep visits `count` steps of a joint: both ends, the middle, then the
+ * quarters and so on, so that a sweep that runs out of time has looked at the whole range coarsely
+ * instead of at its first part closely. Each step's rank: 0 for the ends, rising as it gets finer.
+ */
+export function coarseFirst(count: number): number[] {
+  const rank = new Array<number>(count).fill(Infinity);
+  if (count > 0) rank[0] = rank[count - 1] = 0;
+
+  const halve = (lo: number, hi: number, level: number) => {
+    if (hi - lo < 2) return;
+
+    const mid = (lo + hi) >> 1;
+    rank[mid] = Math.min(rank[mid]!, level);
+    halve(lo, mid, level + 1);
+    halve(mid, hi, level + 1);
+  };
+
+  halve(0, count - 1, 1);
+
+  return rank;
+}
 
 /**
  * Sweeps one to three joints over their ranges (every combination of their steps) and checks the
@@ -1364,7 +1389,11 @@ export async function sweepCheck(o: {
   fasteners?: boolean;
   touchBelow?: number;
   most?: number;
+  /** Answer with what is there after this many seconds (default SWEEP_SECONDS). */
+  seconds?: number;
 }): Promise<{
+  /** Set when time ran out: how many of the poses were checked (spread over the whole range). */
+  stopped?: { checked: number; of: number; pairsLeft: number; note: string };
   poses: number;
   parts: number;
   against: number;
@@ -1429,6 +1458,10 @@ export async function sweepCheck(o: {
   /** Pairs measured after the first pose: they moved against each other. */
   const movedApart = new Set<string>();
   const held: { joint: string; at: number | Record<string, number>; got: number }[] = [];
+  /** Per pair, the place in the ranges of the first pose found where it collides. */
+  const firstAt = new Map<string, number>();
+  let checked = 0;
+  let pairsLeft = 0;
   const within = Math.max(2, wantedClearance() * 2);
   let movers: string[] = [];
   let others: string[] = [];
@@ -1464,8 +1497,34 @@ export async function sweepCheck(o: {
     const skip = all.filter((id) => !taking.has(id));
     let base: Map<string, number[]> | null = null;
     let firstDone = false;
+    // Coarse poses first (see coarseFirst); the first pose of all stays first, the others are
+    // measured against it.
+    const ranks = ranges.map((r) => coarseFirst(r.values.length));
 
-    for (const c of combos) {
+    const rankOf = (index: number) => {
+      let rank = 0;
+      let rest = index;
+
+      for (let i = ranges.length - 1; i >= 0; i--) {
+        const n = ranges[i]!.values.length;
+        rank = Math.max(rank, ranks[i]![rest % n]!);
+        rest = Math.floor(rest / n);
+      }
+
+      return rank;
+    };
+
+    const order = combos
+      .map((_, index) => index)
+      .sort((x, y) => (x === 0 ? -1 : y === 0 ? 1 : rankOf(x) - rankOf(y) || x - y));
+    const deadline = performance.now() + Math.max(0, o.seconds ?? SWEEP_SECONDS) * 1000;
+
+    for (const index of order) {
+      const c = combos[index]!;
+      const leftMs = deadline - performance.now();
+
+      if (leftMs <= 0 && firstDone) break;
+
       ranges.forEach((r, i) => {
         if (!setJointValue(r.id, c[i]!) || Math.abs((jointValues()[r.id] ?? 0) - c[i]!) > 1e-3) {
           held.push({ joint: r.id, at: label(c), got: +(jointValues()[r.id] ?? 0).toFixed(3) });
@@ -1475,8 +1534,17 @@ export async function sweepCheck(o: {
       const poses = currentPoses();
       // At the first pose every pair; after that only pairs that moved against each other since.
       const rigid = base ? movedTogether(base, poses) : rigidParts();
-      const found = await kernel.clearances(movers, Object.fromEntries(poses), within, skip, rigid);
+      const { pairs: found, left } = await kernel.clearancesIn(
+        movers,
+        Object.fromEntries(poses),
+        within,
+        skip,
+        rigid,
+        Math.max(1000, leftMs),
+      );
       base ??= new Map(poses);
+      checked++;
+      pairsLeft += left;
 
       for (const clearance of found) {
         if (!mover.has(clearance.a) && !mover.has(clearance.b)) continue;
@@ -1510,7 +1578,12 @@ export async function sweepCheck(o: {
           }
         }
 
-        if (pair.firstCollision === null && clearance.overlap >= touchBelow) pair.firstCollision = label(c);
+        // Poses come coarse first: the first collision is the one earliest along the ranges.
+        if (clearance.overlap >= touchBelow && index < (firstAt.get(key) ?? Infinity)) {
+          firstAt.set(key, index);
+          pair.firstCollision = label(c);
+        }
+
         if (!designed || clearance.overlap > 0) pairs.set(key, pair);
       }
 
@@ -1530,6 +1603,16 @@ export async function sweepCheck(o: {
     .map(([, pair]) => pair);
 
   return {
+    ...(checked < combos.length || pairsLeft
+      ? {
+          stopped: {
+            checked,
+            of: combos.length,
+            pairsLeft,
+            note: "Time ran out: the poses checked are spread over the whole range, coarse first. Narrow it (parts, against, fewer steps, a smaller range) or give more seconds for the rest.",
+          },
+        }
+      : {}),
     poses: combos.length,
     parts: movers.length,
     against: others.length,

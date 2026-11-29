@@ -26,6 +26,7 @@ import {
   setPose,
   showMotionAt,
   startJoint,
+  coarseFirst,
   sweepCheck,
   updateJointDraft,
   useMotion,
@@ -160,6 +161,26 @@ describe("moving parts", () => {
 
     const sweep = await sweepCheck({ joints: [{ joint: "j1", from: 0, to: -30, steps: 6 }] });
     expect(sweep.collisions.length).toBeGreaterThan(0);
+    expect(sweep.stopped).toBeUndefined();
+    // The poses are visited coarse first; the first collision is still the earliest along the range.
+    expect(sweep.collisions[0]!.firstCollision).toBe(-5);
+  });
+
+  it("a sweep out of time answers with the poses it checked, spread over the range", async () => {
+    // No time at all: the first pose is always checked, then it stops.
+    const short = await sweepCheck({ joints: [{ joint: "j1", from: 0, to: -30, steps: 6 }], seconds: 0 });
+    expect(short.stopped).toMatchObject({ checked: 1, of: 7 });
+    expect(short.stopped!.note).toMatch(/Time ran out/);
+    expect(short.poses).toBe(7);
+    expect(jointValues()["j1"]).toBe(0);
+  });
+
+  it("visits the ends first, then the middle, then ever finer steps", () => {
+    expect(coarseFirst(1)).toEqual([0]);
+    expect(coarseFirst(2)).toEqual([0, 0]);
+    expect(coarseFirst(3)).toEqual([0, 1, 0]);
+    expect(coarseFirst(7)).toEqual([0, 2, 3, 1, 2, 3, 0]);
+    expect(coarseFirst(0)).toEqual([]);
   });
 
   it("names the parts that move together", () => {

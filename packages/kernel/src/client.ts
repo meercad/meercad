@@ -489,6 +489,18 @@ export class KernelClient {
     skip?: string[],
     rigid?: Record<string, number>,
   ): Promise<Clearance[]> {
+    return (await this.clearancesIn(moving, poses, within, skip, rigid)).pairs;
+  }
+
+  /** As `clearances`, within `budgetMs`: `left` counts the pairs there was no time for. */
+  async clearancesIn(
+    moving: string[],
+    poses: Record<string, number[]>,
+    within?: number,
+    skip?: string[],
+    rigid?: Record<string, number>,
+    budgetMs?: number,
+  ): Promise<{ pairs: Clearance[]; left: number }> {
     const response = await this.send({
       type: "clearance",
       moving,
@@ -496,10 +508,11 @@ export class KernelClient {
       ...(within !== undefined ? { within } : {}),
       ...(skip?.length ? { skip } : {}),
       ...(rigid && Object.keys(rigid).length ? { rigid } : {}),
+      ...(budgetMs !== undefined ? { budgetMs } : {}),
     });
     if (response.type !== "clearances") throw new Error("unexpected response");
 
-    return response.result;
+    return { pairs: response.result, left: response.left ?? 0 };
   }
 
   /** Views of the parts for a technical drawing, visible and hidden lines. */
