@@ -4,7 +4,9 @@ import type { KeptMesh, WorkerRequest, WorkerResponse } from "./protocol.js";
 import type { RebuildReport, ReferenceView } from "./session.js";
 import type { Clearance, Measurement, PickRef, StepPart } from "./tools.js";
 import type { DrawingView, ViewName } from "./drawing.js";
+import type { KeptPart } from "./snapshot.js";
 
+export type { KeptPart } from "./snapshot.js";
 export type { Measurement, PickRef } from "./tools.js";
 export type { DrawingView, ViewName } from "./drawing.js";
 
@@ -112,6 +114,16 @@ export class KernelClient {
    */
   private backToThreads = false;
   /**
+   * Kept parts the kernel answers from while a second kernel builds the design (see adoptWhen): the
+   * design they are the parts of (as text), its kept result, and `done` once the second kernel has
+   * taken over or given up.
+   */
+  private adopted: { text: string; output: RebuildOutput; done: Promise<void>; finish: () => void } | null =
+    null;
+
+  /** A look-up of kept parts under way: rebuilds wait for it (see adoptWhen). */
+  private gate: Promise<void> | null = null;
+  /**
    * Multi-threaded kernels that broke on a model; after BACK_TO_THREADS of them the single-threaded one
    * stays.
    */
@@ -195,12 +207,16 @@ export class KernelClient {
     });
   }
 
-  /** Starts warming up a fresh kernel once this one's memory has grown far enough (see Renewal). */
-  private renew(): void {
+  /**
+   * Starts warming up a fresh kernel once this one's memory has grown far enough (see Renewal), or
+   * at once (`now`: this one holds kept parts only, see adoptWhen).
+   */
+  private renew(now = false): void {
     const r = this.renewal;
     if (!r || this.spare || !this.lastRebuild) return;
 
     if (
+      !now &&
       !this.backToThreads &&
       (this.memory.now < (r.above ?? 2.6 * GB) || this.memory.now - this.memory.start < (r.grown ?? 0.6 * GB))
     ) {
@@ -222,6 +238,8 @@ export class KernelClient {
         this.spare = null;
         this.backToThreads = false;
         this.memory.start = this.memory.now;
+        // Kept parts with no kernel to build the design beside them: this one builds it when asked.
+        this.letGo();
 
         return;
       }
@@ -269,6 +287,97 @@ export class KernelClient {
     this.memory = { start: spare.memory, now: spare.memory };
     this.backToThreads = false;
     this.renewed++;
+    this.letGo();
+  }
+
+  /** The kept parts have served: rebuilds waiting for the built design go on. */
+  private letGo(): void {
+    this.adopted?.finish();
+    this.adopted = null;
+  }
+
+  /** Whether kept parts can stand in while the design is built (only with room for a second kernel). */
+  get canAdopt(): boolean {
+    return !!this.renewal;
+  }
+
+  /** Whether the kernel answers from kept parts right now (the design is being built beside it). */
+  get answeringFromKept(): boolean {
+    return !!this.adopted;
+  }
+
+  /**
+   * The finished parts of the last rebuild, to keep for the next opening (see snapshot.ts); null
+   * when there are none or they cannot be kept. `have`: keys of parts the caller holds already.
+   */
+  async keep(have: readonly string[] = []): Promise<KeptPart[] | null> {
+    if (this.adopted) return null;
+
+    const response = await this.send({ type: "keep", have: [...have] });
+    if (response.type !== "kept") throw new Error("unexpected response");
+
+    return response.parts;
+  }
+
+  /**
+   * A design opens: `lookup` finds the parts and the result kept from its last build, if any. Until
+   * it is back, rebuilds wait. With kept parts the kernel reads them (a second or two for hundreds
+   * of parts) and answers from them at once: the same design "rebuilds" to the kept result, and
+   * measuring, gap checks and exports work on the kept parts. A second kernel builds the design
+   * step by step meanwhile and takes over between two requests; a change to the design waits for
+   * that, then costs what a change costs. Without kept parts, or without room for a second kernel,
+   * everything is as before.
+   */
+  adoptWhen(
+    lookup: Promise<{ doc: MeercadDocument; parts: KeptPart[]; output: RebuildOutput } | null>,
+  ): void {
+    this.letGo();
+
+    const gate: Promise<void> = lookup
+      .then(async (kept) => {
+        if (!kept || this.gate !== gate || !this.renewal || this.spare) return;
+
+        const built = {
+          type: "rebuild",
+          seq: 0,
+          doc: design(kept.doc),
+          props: false,
+        } satisfies WorkerRequest;
+        const response = await this.send(
+          { type: "adopt", parts: kept.parts },
+          undefined,
+          kept.parts.flatMap((part) => (part.shape ? [part.shape.buffer as ArrayBuffer] : [])),
+        );
+        if (response.type !== "adopted" || this.gate !== gate) return;
+
+        let finish = () => undefined as void;
+        const done = new Promise<void>((resolve) => (finish = resolve));
+        this.adopted = { text: JSON.stringify(built.doc), output: kept.output, done, finish };
+        this.lastRebuild = built;
+        // The view shows the kept meshes: a part the built design meshes the same keeps its object.
+        this.known = new Map(kept.output.meshes.map((mesh) => [mesh.bodyId, mesh]));
+        this.renew(true);
+        // No second kernel after all.
+        if (!this.spare) this.letGo();
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (this.gate === gate) this.gate = null;
+      });
+    this.gate = gate;
+  }
+
+  /** Waits while kept parts are looked up, and for the built design when `doc` is not the kept one. */
+  private async builtFor(doc: MeercadDocument | null): Promise<RebuildOutput | null> {
+    while (this.gate) await this.gate;
+
+    const adopted = this.adopted;
+    if (!adopted) return null;
+    if (doc && JSON.stringify(design(doc)) === adopted.text) return adopted.output;
+
+    await adopted.done;
+
+    return null;
   }
 
   private restore(list: (BodyMesh | KeptMesh)[]): BodyMesh[] | null {
@@ -303,6 +412,7 @@ export class KernelClient {
     }
 
     console.warn(`geometry kernel broke (${msg.message}); starting a new one`);
+    this.letGo();
     this.worker.terminate();
     this.spare?.worker.terminate();
     this.spare = null;
@@ -363,6 +473,7 @@ export class KernelClient {
   restart(worker: Worker): void {
     this.spare?.worker.terminate();
     this.spare = null;
+    this.letGo();
     this.worker.terminate();
     for (const pending of this.pending.values()) pending.reject(new SupersededError());
     this.pending.clear();
@@ -389,6 +500,9 @@ export class KernelClient {
     doc: MeercadDocument,
     opts: { props?: boolean; draft?: boolean; textures?: boolean; onProgress?: RebuildProgress } = {},
   ): Promise<RebuildOutput> {
+    const kept = await this.builtFor(doc);
+    if (kept) return kept;
+
     const sent = performance.timeOrigin + performance.now();
     const response = await this.send(
       {
@@ -416,6 +530,9 @@ export class KernelClient {
 
   /** Rebuilds without touching the main session (AI proposals, feature previews). */
   async sandbox(doc: MeercadDocument): Promise<RebuildOutput> {
+    // A preview shares the design's steps: it waits until they are built.
+    await this.builtFor(null);
+
     const response = await this.send({ type: "sandbox", doc: design(doc) });
     if (response.type !== "rebuilt") throw new Error("unexpected response");
 
@@ -435,6 +552,9 @@ export class KernelClient {
 
   /** Volume and surface area of the last rebuild's bodies (after `props: false` rebuilds). */
   async bodyProps(): Promise<BodySummary[]> {
+    // The kept result has them: measuring every kept part again would hold the kernel up for nothing.
+    if (this.adopted) return this.adopted.output.report.bodies;
+
     const response = await this.send({ type: "props" });
     if (response.type !== "props") throw new Error("unexpected response");
 
@@ -535,7 +655,11 @@ export class KernelClient {
     return response.result;
   }
 
-  private send(req: Distribute<WorkerRequest>, onProgress?: RebuildProgress): Promise<WorkerResponse> {
+  private send(
+    req: Distribute<WorkerRequest>,
+    onProgress?: RebuildProgress,
+    transfer: Transferable[] = [],
+  ): Promise<WorkerResponse> {
     return new Promise((resolve, reject) => {
       const full = { ...req, seq: ++this.seq } as WorkerRequest;
       this.pending.set(full.seq, {
@@ -545,7 +669,7 @@ export class KernelClient {
         reject,
         ...(onProgress ? { onProgress } : {}),
       });
-      this.worker.postMessage(full);
+      this.worker.postMessage(full, transfer);
     });
   }
 

@@ -4,6 +4,7 @@ import {
   KernelClient,
   SupersededError,
   type Measurement,
+  type KeptPart,
   type RebuildOutput,
   type RebuildProgress,
 } from "@meercad/kernel/client";
@@ -41,7 +42,7 @@ import {
 import { BIG_STEPS, kernelKindFor, viewIsCurrent, type KernelKind } from "./lib/pictureState";
 import KernelWorker from "./kernel.worker.ts?worker";
 import kernelBuild from "./kernel.worker.ts?worker&url";
-import { outputKey, readOutput, writeOutput, type MeshOptions } from "./lib/openCache";
+import { outputKey, readOutput, readParts, writeOutput, writeParts, type MeshOptions } from "./lib/openCache";
 import { isCompact } from "./lib/layout";
 import type { PaceCurve, ProgressPoint } from "./lib/eta";
 import { t } from "./lib/i18n";
@@ -1307,6 +1308,12 @@ function loadDoc(doc: MeercadDocument, meta: ProjectMeta, store?: DocumentStore)
     kernelKind = kind;
   }
 
+  // A design the kernel does not hold: its parts kept from the last build stand in while a second
+  // kernel builds it (rebuilds wait for the look-up; see KernelClient.adoptWhen).
+  if (kernel.canAdopt && kernelProject !== meta.id && doc.features.length) {
+    kernel.adoptWhen(keptDesign(meta.id, doc));
+  }
+
   kernelProject = meta.id;
   noteOpening(doc.features.length > BIG_STEPS ? meta.id : null);
   docStore = store ?? new DocumentStore(doc);
@@ -1340,6 +1347,17 @@ function loadDoc(doc: MeercadDocument, meta: ProjectMeta, store?: DocumentStore)
   syncDoc();
   set({ saveState: "saved" });
   showKeptOutput(meta.id);
+}
+
+/** The result and the parts kept from the last build of exactly this design, if both are there. */
+async function keptDesign(
+  project: string,
+  doc: MeercadDocument,
+): Promise<{ doc: MeercadDocument; parts: KeptPart[]; output: RebuildOutput } | null> {
+  const key = outputKey(doc, editorMeshOptions());
+  const [output, parts] = await Promise.all([readOutput(project, key), readParts(project, key)]);
+
+  return output && parts ? { doc, parts, output } : null;
 }
 
 /**
@@ -1384,7 +1402,15 @@ function scheduleOutputCache(): void {
     if (docStore !== store || store.doc !== doc || shownDoc !== doc || get().previewing) return;
 
     const output = get().baseOutput;
-    if (output) void writeOutput(project, outputKey(doc, editorMeshOptions()), output);
+    if (!output) return;
+
+    const key = outputKey(doc, editorMeshOptions());
+    void writeOutput(project, key, output).then(() => {
+      // The parts themselves too (the Mac): the kernel still holds exactly this design.
+      if (!kernel.canAdopt || docStore !== store || store.doc !== doc) return;
+
+      return writeParts(project, key, (have) => kernel.keep(have));
+    });
   }, 1500);
 }
 

@@ -5,6 +5,7 @@ import { KernelSession } from "./session.js";
 import type { BodyMesh } from "./mesh.js";
 import { clearances, exportMeshes, exportStep, measure, type ClearanceLimits } from "./tools.js";
 import { drawingViews } from "./drawing.js";
+import { keepParts, partsState } from "./snapshot.js";
 
 interface WorkerScope {
   postMessage(msg: WorkerResponse, transfer?: Transferable[]): void;
@@ -205,6 +206,22 @@ export function startKernelWorker(
       }
       case "measure":
         post({ type: "measured", seq: req.seq, result: measure(oc!, session!.state!, req.a, req.b) });
+        break;
+      case "keep": {
+        const state = session!.state;
+        const parts = state ? keepParts(oc!, state, new Set(req.have)) : null;
+        // The bytes were read for this answer and are handed over, not copied.
+        post(
+          { type: "kept", seq: req.seq, parts },
+          (parts ?? []).flatMap((part) => (part.shape ? [part.shape.buffer as ArrayBuffer] : [])),
+        );
+        break;
+      }
+      case "adopt":
+        session!.adopt(partsState(oc!, req.parts));
+        // Nothing of this model was sent as a mesh yet.
+        lastSent = new Set();
+        post({ type: "adopted", seq: req.seq });
         break;
     }
   }

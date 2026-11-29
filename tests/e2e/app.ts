@@ -63,7 +63,9 @@ export async function startApp({
   const again = !!dir;
   dir ||= mkdtempSync(join(tmpdir(), "meercad-e2e-"));
 
-  const webPort = await freePort();
+  // E2E_WEB_PORT: the same address again after a restart, as the installed app has (its page's
+  // storage, e.g. the results kept for opening, belongs to the address).
+  const webPort = Number(process.env["E2E_WEB_PORT"]) || (await freePort());
   const cdpPort = await freePort();
   // A Mac where the terms of use are accepted and the tour was seen (the flags every meerCAD on the Mac
   // shares, here in the temp folder).

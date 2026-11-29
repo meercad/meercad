@@ -3,6 +3,7 @@ import type { BodyMesh, BodySummary } from "./mesh.js";
 import type { RebuildReport, ReferenceView } from "./session.js";
 import type { Clearance, Measurement, PickRef, StepPart } from "./tools.js";
 import type { DrawingView, ViewName } from "./drawing.js";
+import type { KeptPart } from "./snapshot.js";
 
 export type WorkerRequest =
   /** `props: false` skips volume and surface area (previews while dragging). */
@@ -53,7 +54,11 @@ export type WorkerRequest =
    * `doc` builds the drawing from that document instead of the open one (threads simplified, see
    * model/drawing).
    */
-  | { type: "drawing"; seq: number; views: ViewName[]; bodies?: string[]; doc?: MeercadDocument };
+  | { type: "drawing"; seq: number; views: ViewName[]; bodies?: string[]; doc?: MeercadDocument }
+  /** The finished parts of the last rebuild, to keep (snapshot.ts); `have`: keys the page holds already. */
+  | { type: "keep"; seq: number; have: string[] }
+  /** Kept parts as the model to answer from, until the design is built (see KernelClient.adopt). */
+  | { type: "adopt"; seq: number; parts: KeptPart[] };
 
 /**
  * In a main-session rebuild: the part's mesh is the very one sent with the previous rebuild (the part
@@ -90,5 +95,8 @@ export type WorkerResponse =
     }
   | { type: "drawn"; seq: number; views: DrawingView[] }
   | { type: "configured"; seq: number }
+  /** `parts` null: this design's parts cannot be kept. */
+  | { type: "kept"; seq: number; parts: KeptPart[] | null }
+  | { type: "adopted"; seq: number }
   | { type: "props"; seq: number; bodies: BodySummary[] }
   | { type: "failed"; seq: number; message: string };

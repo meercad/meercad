@@ -115,6 +115,181 @@ describe("kernel client", () => {
     ]);
   });
 
+  describe("a design opened from its kept parts", () => {
+    const mesh = (bodyId: string) =>
+      ({
+        bodyId,
+        positions: new Float32Array(3),
+        indices: new Uint32Array(3),
+        faceRanges: new Int32Array(3),
+        edgeLines: new Float32Array(6),
+      }) as never;
+    const keptOutput = () => ({
+      report: { bodies: [], features: [] } as never,
+      meshes: [mesh("a")],
+      references: [],
+    });
+    const part = { id: "a", key: "k1", shape: new Uint8Array([1, 2, 3]), faceTags: [["a.f"]] };
+    /** Answers adopt, keep and measure at once; a rebuild when `build` lets it. */
+    const answering = (build: () => WorkerResponse | null = () => null) =>
+      new FakeWorker((req) =>
+        req.type === "adopt"
+          ? { type: "adopted", seq: req.seq }
+          : req.type === "keep"
+            ? { type: "kept", seq: req.seq, parts: [{ ...part, shape: undefined }] as never }
+            : req.type === "measure"
+              ? { type: "measured", seq: req.seq, result: { kind: "face" } as never }
+              : { ...(build() ?? { ...rebuilt(req.seq), meshes: [mesh("a")] }), seq: req.seq },
+      );
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+
+    it("answers the same design from what was kept and builds it in a second kernel", async () => {
+      const main = answering();
+      // The second kernel sends the part's mesh in full once, then names it as kept.
+      let builds = 0;
+      const second = answering(() =>
+        builds++ ? ({ ...rebuilt(0), meshes: [{ bodyId: "a", kept: true }] } as WorkerResponse) : null,
+      );
+      const client = new KernelClient(main as unknown as Worker, undefined, {
+        worker: () => second as unknown as Worker,
+      });
+      const output = keptOutput();
+      expect(client.canAdopt).toBe(true);
+      client.adoptWhen(Promise.resolve({ doc: doc(1), parts: [part], output }));
+
+      await client.rebuild(doc(1));
+      expect(main.sent.map((r) => r.type)).toEqual(["adopt"]);
+      // The second kernel builds the design from scratch and has taken over by now.
+      expect(second.sent[0]).toMatchObject({ type: "rebuild", fresh: true });
+      await tick();
+      expect(client.answeringFromKept).toBe(false);
+      expect(main.terminated).toBe(true);
+      expect(client.renewed).toBe(1);
+
+      // The part meshed the same keeps the object the view shows.
+      second.sent.length = 0;
+
+      const next = await client.rebuild(doc(2));
+      expect(next.meshes[0]).toBe(output.meshes[0]);
+      expect(second.sent.map((r) => r.type)).toEqual(["rebuild"]);
+    });
+
+    it("lets questions through at once and makes a change wait for the built design", async () => {
+      const main = answering();
+      let fn: ((e: MessageEvent<WorkerResponse>) => void) | null = null;
+      const slow = {
+        sent: [] as WorkerRequest[],
+        addEventListener: (_: "message", f: (e: MessageEvent<WorkerResponse>) => void) => (fn = f),
+        postMessage(req: WorkerRequest) {
+          this.sent.push(req);
+        },
+        terminate: () => undefined,
+      };
+      const client = new KernelClient(main as unknown as Worker, undefined, {
+        worker: () => slow as unknown as Worker,
+      });
+      const output = keptOutput();
+      client.adoptWhen(Promise.resolve({ doc: doc(1), parts: [part], output }));
+      // The very result that was kept, without a rebuild in the kernel that read the parts.
+      expect(await client.rebuild(doc(1))).toBe(output);
+      expect(await client.rebuild(doc(1))).toBe(output);
+      expect(client.answeringFromKept).toBe(true);
+
+      // Measuring works on the kept parts.
+      await client.measure({ kind: "face", bodyId: "a", index: 0 });
+      // Nothing to keep anew while the kernel only holds what was kept.
+      expect(await client.keep()).toBeNull();
+
+      let changed = false;
+      const change = client.rebuild(doc(2)).then(() => (changed = true));
+      const preview = client.sandbox(doc(3)).catch(() => undefined);
+      await tick();
+      expect(changed).toBe(false);
+      expect(main.sent.map((r) => r.type)).toEqual(["adopt", "measure"]);
+
+      // The second kernel is done: it takes over, and the change goes to it.
+      slow.postMessage = function (req: WorkerRequest) {
+        this.sent.push(req);
+        queueMicrotask(() => fn!({ data: { ...rebuilt(req.seq), meshes: [mesh("a")] } } as never));
+      };
+
+      fn!({ data: { ...rebuilt(-1), meshes: [mesh("a")], report: { kernelMemory: 5 } } } as never);
+      await change;
+      await preview;
+      expect(changed).toBe(true);
+      expect(slow.sent.map((r) => r.type)).toEqual(["rebuild", "rebuild", "sandbox"]);
+    });
+
+    it("builds as before without kept parts, without a second kernel, or when the parts cannot be read", async () => {
+      const plain = answering();
+      const a = new KernelClient(plain as unknown as Worker, undefined, {
+        worker: () => answering() as never,
+      });
+      a.adoptWhen(Promise.resolve(null));
+      await a.rebuild(doc(1));
+      expect(plain.sent.map((r) => r.type)).toEqual(["rebuild"]);
+
+      const single = answering();
+      const b = new KernelClient(single as unknown as Worker);
+      expect(b.canAdopt).toBe(false);
+      b.adoptWhen(Promise.resolve({ doc: doc(1), parts: [part], output: keptOutput() }));
+      await b.rebuild(doc(1));
+      expect(single.sent.map((r) => r.type)).toEqual(["rebuild"]);
+
+      const unreadable = new FakeWorker((req) =>
+        req.type === "adopt" ? { type: "failed", seq: req.seq, message: "cannot be read" } : rebuilt(req.seq),
+      );
+      const c = new KernelClient(unreadable as unknown as Worker, undefined, {
+        worker: () => answering() as never,
+      });
+      c.adoptWhen(Promise.resolve({ doc: doc(1), parts: [part], output: keptOutput() }));
+      await c.rebuild(doc(1));
+      expect(unreadable.sent.map((r) => r.type)).toEqual(["adopt", "rebuild"]);
+      expect(c.answeringFromKept).toBe(false);
+
+      // A look-up that fails is no kept design either.
+      const d = new KernelClient(answering() as never, undefined, { worker: () => answering() as never });
+      d.adoptWhen(Promise.reject(new Error("storage gone")));
+      await d.rebuild(doc(1));
+      expect(d.answeringFromKept).toBe(false);
+    });
+
+    it("goes on in the kernel with the kept parts when the second one breaks", async () => {
+      const main = answering();
+      const breaking = new FakeWorker((req) => ({
+        type: "crashed",
+        seq: req.seq,
+        message: "oom",
+        threads: true,
+      }));
+      const client = new KernelClient(main as unknown as Worker, undefined, {
+        worker: () => breaking as unknown as Worker,
+      });
+      client.adoptWhen(Promise.resolve({ doc: doc(1), parts: [part], output: keptOutput() }));
+      await client.rebuild(doc(1));
+      await tick();
+      expect(client.answeringFromKept).toBe(false);
+      await client.rebuild(doc(2));
+      // Both rebuilds went to the kernel that had read the parts.
+      expect(main.sent.map((r) => r.type)).toEqual(["adopt", "rebuild", "rebuild"]);
+      // After that the parts can be kept again.
+      expect(await client.keep(["k1"])).toEqual([{ ...part, shape: undefined }]);
+    });
+
+    it("a second design opened meanwhile is looked up on its own", async () => {
+      const main = answering();
+      const client = new KernelClient(main as unknown as Worker, undefined, {
+        worker: () => answering() as unknown as Worker,
+      });
+      let found: (v: null) => void = () => undefined;
+      client.adoptWhen(new Promise((r) => (found = r)));
+      client.adoptWhen(Promise.resolve(null));
+      found(null);
+      await client.rebuild(doc(7));
+      expect(main.sent.map((r) => r.type)).toEqual(["rebuild"]);
+    });
+  });
+
   it("remembers that OCCT hit a WebAssembly runtime error", () => {
     const oc = {} as OC;
     expect(crashOf(oc)).toBeUndefined();
