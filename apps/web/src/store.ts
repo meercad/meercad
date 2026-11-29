@@ -7,7 +7,7 @@ import {
   type RebuildOutput,
   type RebuildProgress,
 } from "@meercad/kernel/client";
-import { cloneJson, DocumentStore, OpError, withMotion } from "@meercad/model";
+import { DocumentStore, OpError, withMotion } from "@meercad/model";
 import {
   emptyDocument,
   withoutRemovedFeatures,
@@ -533,7 +533,8 @@ function displayDoc(): { doc: MeercadDocument; preview: boolean; problem: string
   const problem = draftProblem(dialog.feature);
   if (problem) return { doc: docStore.doc, preview: false, problem };
 
-  const doc = cloneJson(docStore.doc);
+  // The steps' list is this draft's own; the steps themselves and the rest belong to the document.
+  const doc = { ...docStore.doc, features: docStore.doc.features.slice() };
 
   if (dialog.isNew) {
     const at = doc.rollback

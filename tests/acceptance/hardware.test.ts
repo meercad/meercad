@@ -136,8 +136,10 @@ describe("moving parts get their joints", () => {
   });
 
   it("turns a lead screw and couples its nut by the lead", async () => {
-    const d = motionDoc({ kind: "lead_screw", size: "Tr8x2", length: "spindle", withMoving: true });
-    d.params = { spindle: "300 mm" };
+    const d = {
+      ...motionDoc({ kind: "lead_screw", size: "Tr8x2", length: "spindle", withMoving: true }),
+      params: { spindle: "300 mm" },
+    };
     expect(validateDocument(d).ok).toBe(true);
     expect(d.mechanism?.joints.map((j) => [j.id, j.type, j.a])).toEqual([
       ["j_np1", "revolute", "np1"],

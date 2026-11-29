@@ -4,7 +4,6 @@
  * into the document's `blobs`, so ten versions of a scanned part hold the scan once.
  */
 import type { Feature, MeercadDocument, Version, VersionState } from "@meercad/schema";
-import { cloneJson } from "./clone.js";
 
 /** Contents shorter than this stay in the version itself. */
 const INLINE = 4096;
@@ -39,7 +38,9 @@ export function snapshot(
   at: number,
   blobs: Record<string, string>,
 ): Version {
-  const { format: _f, ...state } = cloneJson(designOf(doc));
+  // A copy of the design's top level only: its steps and everything else are shared with the
+  // design (a document is never changed in place, see applyOp).
+  const { format: _f, ...state } = { ...designOf(doc) };
 
   const keep = (data: string) => {
     if (data.length < INLINE) return data;
@@ -86,7 +87,7 @@ export function snapshot(
 
 /** A version as a whole document, imports filled in again; the file's versions and blobs are kept. */
 export function restored(doc: MeercadDocument, version: Version): MeercadDocument {
-  const state: VersionState = cloneJson(version.state);
+  const state: VersionState = { ...version.state };
   state.features = state.features.map((feature): Feature => {
     if (feature.op === "lithophane" && feature.image.pixels.startsWith("blob:")) {
       const pixels = doc.blobs?.[feature.image.pixels];
