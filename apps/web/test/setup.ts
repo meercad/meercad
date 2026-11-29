@@ -57,16 +57,17 @@ const desktop = {
 
       const p = testFiles.projects.get(id);
 
-      return p && { ...meta(p), doc: structuredClone(p.doc) };
+      // As the Mac app does: the file's text, read by the page.
+      return p && { ...meta(p), text: JSON.stringify(p.doc) };
     },
-    save: async (p: { id: string; doc: MeercadDocument; thumbnail?: string }) => {
+    save: async (p: { id: string; doc?: MeercadDocument; text?: string; thumbnail?: string }) => {
       const had = testFiles.projects.get(p.id);
       if (!had) throw new Error(`no project ${p.id}`);
 
       testFiles.saves++;
       testFiles.projects.set(p.id, {
         ...had,
-        doc: structuredClone(p.doc),
+        doc: p.text !== undefined ? (JSON.parse(p.text) as MeercadDocument) : structuredClone(p.doc!),
         modified: Date.now(),
         ...(p.thumbnail ? { thumbnail: p.thumbnail } : {}),
       });
