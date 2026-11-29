@@ -13,9 +13,14 @@
  * An entry is found by the project and used only for the same document, mesh settings and kernel
  * build (the worker script's URL carries a content hash in a built app). The least recently used
  * entries go once the cache is larger than its budget.
+ *
+ * On the Mac the finished parts themselves are kept too (the kernel's shapes, packed): the kernel
+ * reads them in a second or two and answers from them at once, while a second kernel builds the
+ * design's steps (see KernelClient.adoptWhen). Each part is stored once under the name of its
+ * contents, so after a change only the changed parts are written.
  */
 import { designOf } from "@meercad/model";
-import type { RebuildOutput } from "@meercad/kernel/client";
+import type { KeptPart, RebuildOutput } from "@meercad/kernel/client";
 import type { MeercadDocument } from "@meercad/schema";
 
 /** Raise when what is stored changes shape. */
@@ -23,6 +28,10 @@ const FORMAT = 1;
 const DB_NAME = "meercad-open-cache";
 const OUTPUTS = "outputs";
 const META = "meta";
+/** Per project: which parts its design consists of (see Manifest). */
+const DESIGNS = "designs";
+/** The parts' packed shapes, by project and the part's key. */
+const PARTS = "parts";
 /** Touch devices (iPad, iPhone) get a smaller share of storage. */
 const coarsePointer = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 let BUDGET = (coarsePointer ? 256 : 768) * 1024 * 1024;
@@ -49,6 +58,13 @@ interface Stored {
 interface Meta {
   bytes: number;
   at: number;
+  /** Bytes of the project's kept parts (absent: none). */
+  parts?: number;
+}
+/** The kept parts of a project's design: everything but the shapes, which lie in PARTS. */
+interface Manifest {
+  key: string;
+  parts: (Omit<KeptPart, "shape"> & { bytes: number; packed: boolean })[];
 }
 
 /** 53-bit string hash (cyrb53): enough to tell documents apart, and quick on megabytes of JSON. */
@@ -101,11 +117,14 @@ let opened: Promise<IDBDatabase | null> | null = null;
 function db(): Promise<IDBDatabase | null> {
   opened ??= new Promise((resolve) => {
     try {
-      const req = indexedDB.open(DB_NAME, 1);
+      const req = indexedDB.open(DB_NAME, 2);
 
       req.onupgradeneeded = () => {
-        req.result.createObjectStore(OUTPUTS);
-        req.result.createObjectStore(META);
+        const has = (name: string) => !!req.result.objectStoreNames?.contains(name);
+
+        for (const name of [OUTPUTS, META, DESIGNS, PARTS]) {
+          if (!has(name)) req.result.createObjectStore(name);
+        }
       };
 
       req.onsuccess = () => resolve(req.result);
@@ -180,15 +199,18 @@ export async function writeOutput(project: string, key: string, output: RebuildO
     keys.forEach((k, i) => all.set(k, metas[i]!));
     all.delete(project);
 
-    let total = bytes + [...all.values()].reduce((n, m) => n + m.bytes, 0);
+    const size = (m: Meta) => m.bytes + (m.parts ?? 0);
+    let total = bytes + [...all.values()].reduce((n, m) => n + size(m), 0);
     const drop: string[] = [];
 
     for (const [k, m] of [...all].sort((a, b) => a[1].at - b[1].at)) {
       if (total <= BUDGET) break;
 
       drop.push(k);
-      total -= m.bytes;
+      total -= size(m);
     }
+
+    for (const k of drop) await dropParts(database, k);
 
     const transaction = database.transaction([OUTPUTS, META], "readwrite");
 
@@ -198,6 +220,7 @@ export async function writeOutput(project: string, key: string, output: RebuildO
     }
 
     transaction.objectStore(OUTPUTS).put({ key, output } satisfies Stored, project);
+    // Its parts are written after it (writeParts), for this result or not at all.
     transaction.objectStore(META).put({ bytes, at: Date.now() } satisfies Meta, project);
     await done(transaction);
     written.set(project, key);
@@ -214,11 +237,148 @@ export async function dropOutput(project: string): Promise<void> {
   if (!database) return;
 
   try {
+    await dropParts(database, project);
+
     const transaction = database.transaction([OUTPUTS, META], "readwrite");
     transaction.objectStore(OUTPUTS).delete(project);
     transaction.objectStore(META).delete(project);
     await done(transaction);
   } catch {
     // Left for the budget to remove.
+  }
+}
+
+// ---------------------------------------------------------------- the parts themselves
+
+const partKey = (project: string, key: string) => `${project}|${key}`;
+
+/** Packs bytes (gzip) where the platform can; `packed` says whether it did. */
+async function pack(bytes: Uint8Array): Promise<{ bytes: Uint8Array; packed: boolean }> {
+  try {
+    const stream = new Blob([bytes as BlobPart]).stream().pipeThrough(new CompressionStream("gzip"));
+
+    return { bytes: new Uint8Array(await new Response(stream).arrayBuffer()), packed: true };
+  } catch {
+    return { bytes, packed: false };
+  }
+}
+
+async function unpack(bytes: Uint8Array, packed: boolean): Promise<Uint8Array> {
+  if (!packed) return bytes;
+
+  const stream = new Blob([bytes as BlobPart]).stream().pipeThrough(new DecompressionStream("gzip"));
+
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+async function dropParts(database: IDBDatabase, project: string): Promise<void> {
+  const transaction = database.transaction([DESIGNS, PARTS], "readwrite");
+  const manifest = (await result(transaction.objectStore(DESIGNS).get(project))) as Manifest | undefined;
+
+  for (const part of manifest?.parts ?? []) transaction.objectStore(PARTS).delete(partKey(project, part.key));
+
+  transaction.objectStore(DESIGNS).delete(project);
+  await done(transaction);
+}
+
+/** The kept parts of `project`, if they are the parts of exactly `key` and all of them are there. */
+export async function readParts(project: string, key: string): Promise<KeptPart[] | null> {
+  const database = await db();
+  if (!database) return null;
+
+  try {
+    const transaction = database.transaction([DESIGNS, PARTS], "readonly");
+    const manifest = (await result(transaction.objectStore(DESIGNS).get(project))) as Manifest | undefined;
+    if (!manifest || manifest.key !== key) return null;
+
+    const stored = await Promise.all(
+      manifest.parts.map(
+        (part) =>
+          result(transaction.objectStore(PARTS).get(partKey(project, part.key))) as Promise<
+            Uint8Array | undefined
+          >,
+      ),
+    );
+    if (stored.some((bytes) => !bytes)) return null;
+
+    return await Promise.all(
+      manifest.parts.map(async ({ bytes: _bytes, packed, ...part }, i) => ({
+        ...part,
+        shape: await unpack(stored[i]!, packed),
+      })),
+    );
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Keeps the parts of the project's design as built from `key`. `keep` asks the kernel for them,
+ * given the keys of the parts stored already (those come back without their bytes); it answers null
+ * when there is nothing to keep. Parts the design no longer has are removed. Only for a project
+ * whose result is kept too (writeOutput), and within the same budget.
+ */
+export async function writeParts(
+  project: string,
+  key: string,
+  keep: (have: string[]) => Promise<KeptPart[] | null>,
+): Promise<void> {
+  const database = await db();
+  if (!database || written.get(project) !== key) return;
+
+  try {
+    const before = (await result(
+      database.transaction(DESIGNS, "readonly").objectStore(DESIGNS).get(project),
+    )) as Manifest | undefined;
+    if (before?.key === key) return;
+
+    const had = new Map((before?.parts ?? []).map((part) => [part.key, part]));
+    const parts = await keep([...had.keys()]);
+    if (!parts) return;
+
+    // Packed before the transaction opens: it would close while waiting for the packing.
+    const fresh = new Map<string, { bytes: Uint8Array; packed: boolean }>();
+
+    for (const part of parts) {
+      if (part.shape && !fresh.has(part.key)) fresh.set(part.key, await pack(part.shape));
+    }
+
+    const manifest: Manifest = {
+      key,
+      parts: parts.map(({ shape: _shape, ...part }) => {
+        const packed = fresh.get(part.key);
+        const kept = had.get(part.key);
+        if (!packed && !kept) throw new Error("a part came without its shape");
+
+        return {
+          ...part,
+          bytes: packed ? packed.bytes.byteLength : kept!.bytes,
+          packed: packed ? packed.packed : kept!.packed,
+        };
+      }),
+    };
+    const total = [...new Map(manifest.parts.map((part) => [part.key, part.bytes])).values()].reduce(
+      (n, b) => n + b,
+      0,
+    );
+    if (total > BUDGET / 2) return;
+
+    const transaction = database.transaction([DESIGNS, PARTS, META], "readwrite");
+    const now = new Set(manifest.parts.map((part) => part.key));
+
+    for (const old of had.keys()) {
+      if (!now.has(old)) transaction.objectStore(PARTS).delete(partKey(project, old));
+    }
+
+    for (const [k, stored] of fresh) transaction.objectStore(PARTS).put(stored.bytes, partKey(project, k));
+
+    transaction.objectStore(DESIGNS).put(manifest, project);
+
+    const meta = (await result(transaction.objectStore(META).get(project))) as Meta | undefined;
+    if (meta) transaction.objectStore(META).put({ ...meta, parts: total } satisfies Meta, project);
+
+    await done(transaction);
+  } catch {
+    // Out of space or storage cleared: the project simply builds when opened.
   }
 }

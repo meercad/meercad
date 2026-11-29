@@ -154,3 +154,126 @@ describe("kept results for opening", () => {
     expect(fake.stores.get("outputs")!.has("Huge.meercad")).toBe(false);
   });
 });
+
+describe("kept parts for opening", () => {
+  const doc: MeercadDocument = { ...emptyDocument(), params: { parts: "1 mm" } };
+  const key = () => cache.outputKey(doc, opts);
+  const shape = (n: number, fill: number) => new Uint8Array(n).fill(fill);
+  const part = (id: string, k: string, bytes?: Uint8Array) => ({
+    id,
+    key: k,
+    faceTags: [[`${id}.side`]],
+    ...(bytes ? { shape: bytes } : {}),
+  });
+
+  it("gives the parts back as they were kept, packed in between", async () => {
+    cache.setBudget(768 * 1024 * 1024);
+    await cache.writeOutput("P.meercad", key(), output(4));
+
+    const asked: string[][] = [];
+    await cache.writeParts("P.meercad", key(), async (have) => {
+      asked.push(have);
+
+      return [part("a", "ka", shape(5000, 7)), { ...part("b", "kb", shape(300, 9)), sourceFeature: "im1" }];
+    });
+    expect(asked).toEqual([[]]);
+    // 5000 equal bytes pack to next to nothing.
+    expect((fake.stores.get("parts")!.get("P.meercad|ka") as Uint8Array).length).toBeLessThan(200);
+
+    const back = (await cache.readParts("P.meercad", key()))!;
+    expect(back.map((p) => [p.id, p.key, p.shape!.length, p.shape![0]])).toEqual([
+      ["a", "ka", 5000, 7],
+      ["b", "kb", 300, 9],
+    ]);
+    expect(back[1]).toMatchObject({ sourceFeature: "im1", faceTags: [["b.side"]] });
+    expect(back[0]).not.toHaveProperty("bytes");
+
+    // Not for another design, nor for another project.
+    expect(await cache.readParts("P.meercad", cache.outputKey(emptyDocument(), opts))).toBeNull();
+    expect(await cache.readParts("Q.meercad", key())).toBeNull();
+  });
+
+  it("after a change writes only the changed parts and removes those that are gone", async () => {
+    const next: MeercadDocument = { ...doc, params: { parts: "2 mm" } };
+    const nextKey = cache.outputKey(next, opts);
+    await cache.writeOutput("P.meercad", nextKey, output(5));
+
+    const asked: string[][] = [];
+    await cache.writeParts("P.meercad", nextKey, async (have) => {
+      asked.push(have);
+
+      // "a" is as it was (no bytes), "b" is gone, "c" is new.
+      return [part("a", "ka"), part("c", "kc", shape(100, 3))];
+    });
+    expect(asked).toEqual([["ka", "kb"]]);
+    expect([...fake.stores.get("parts")!.keys()].filter((k) => k.startsWith("P.meercad|")).sort()).toEqual([
+      "P.meercad|ka",
+      "P.meercad|kc",
+    ]);
+
+    const back = (await cache.readParts("P.meercad", nextKey))!;
+    expect(back.map((p) => [p.id, p.shape!.length])).toEqual([
+      ["a", 5000],
+      ["c", 100],
+    ]);
+    // The same design again asks the kernel for nothing.
+    await cache.writeParts("P.meercad", nextKey, async () => {
+      throw new Error("not asked");
+    });
+    expect((fake.stores.get("meta")!.get("P.meercad") as { parts: number }).parts).toBeGreaterThan(0);
+  });
+
+  it("keeps nothing when the kernel has nothing to keep, a part lacks its bytes, or no result is kept", async () => {
+    const other: MeercadDocument = { ...doc, params: { parts: "3 mm" } };
+    const otherKey = cache.outputKey(other, opts);
+    await cache.writeOutput("N.meercad", otherKey, output(3));
+    await cache.writeParts("N.meercad", otherKey, async () => null);
+    expect(await cache.readParts("N.meercad", otherKey)).toBeNull();
+    await cache.writeParts("N.meercad", otherKey, async () => [part("x", "kx")]);
+    expect(await cache.readParts("N.meercad", otherKey)).toBeNull();
+
+    // Parts only go with a result written in this window for the same design.
+    let asked = false;
+    await cache.writeParts("Never.meercad", otherKey, async () => ((asked = true), null));
+    expect(asked).toBe(false);
+  });
+
+  it("is not found when a part's bytes are missing, and goes with its project", async () => {
+    const k = cache.outputKey({ ...doc, params: { parts: "2 mm" } }, opts);
+    expect(await cache.readParts("P.meercad", k)).not.toBeNull();
+    fake.stores.get("parts")!.delete("P.meercad|kc");
+    expect(await cache.readParts("P.meercad", k)).toBeNull();
+
+    await cache.dropOutput("P.meercad");
+    expect(fake.stores.get("designs")!.has("P.meercad")).toBe(false);
+    expect([...fake.stores.get("parts")!.keys()].some((x) => x.startsWith("P.meercad|"))).toBe(false);
+  });
+
+  it("makes room together with the results: an old project's parts go with it", async () => {
+    cache.setBudget(100 * 1024);
+
+    const k = key();
+    await cache.writeOutput("Old.meercad", k, output(100));
+
+    // Random bytes do not pack: 40 kB of parts.
+    const noise = new Uint8Array(40 * 1024);
+    for (let at = 0; at < noise.length; at += 32768) crypto.getRandomValues(noise.subarray(at, at + 32768));
+
+    await cache.writeParts("Old.meercad", k, async () => [part("a", "ka", noise)]);
+    expect(await cache.readParts("Old.meercad", k)).not.toBeNull();
+    await new Promise((r) => setTimeout(r, 5));
+    await cache.writeOutput("New.meercad", k, output(Math.round((45 * 1024) / 84)));
+    await new Promise((r) => setTimeout(r, 5));
+    await cache.writeOutput("Newer.meercad", k, output(Math.round((45 * 1024) / 84)));
+    expect(fake.stores.get("outputs")!.has("Old.meercad")).toBe(false);
+    expect(await cache.readParts("Old.meercad", k)).toBeNull();
+    expect([...fake.stores.get("parts")!.keys()].some((x) => x.startsWith("Old.meercad|"))).toBe(false);
+
+    // Parts too large for half the budget are not kept (random bytes do not pack).
+    const large = new Uint8Array(80 * 1024);
+    for (let at = 0; at < large.length; at += 32768) crypto.getRandomValues(large.subarray(at, at + 32768));
+
+    await cache.writeParts("Newer.meercad", k, async () => [part("a", "kbig", large)]);
+    expect(await cache.readParts("Newer.meercad", k)).toBeNull();
+  });
+});

@@ -552,6 +552,9 @@ export class KernelClient {
 
   /** Volume and surface area of the last rebuild's bodies (after `props: false` rebuilds). */
   async bodyProps(): Promise<BodySummary[]> {
+    // The kept result has them: measuring every kept part again would hold the kernel up for nothing.
+    if (this.adopted) return this.adopted.output.report.bodies;
+
     const response = await this.send({ type: "props" });
     if (response.type !== "props") throw new Error("unexpected response");
 

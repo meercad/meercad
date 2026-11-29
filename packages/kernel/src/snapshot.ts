@@ -64,8 +64,9 @@ export function keepParts(
       let shape: Uint8Array | undefined;
 
       if (key === undefined || !have.has(key)) {
-        if (!oc.BinTools.Write(body.shape, FILE, range))
-          {throw new Error(`part ${body.bodyId} cannot be kept`);}
+        if (!oc.BinTools.Write(body.shape, FILE, range)) {
+          throw new Error(`part ${body.bodyId} cannot be kept`);
+        }
 
         shape = oc.FS.readFile(FILE) as Uint8Array;
         oc.FS.unlink(FILE);
