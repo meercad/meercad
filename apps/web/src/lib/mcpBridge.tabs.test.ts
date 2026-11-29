@@ -56,7 +56,7 @@ async function request(
 
 /** The main process's assistant tabs: each tab answers what is asked in it. */
 const tabs: AssistantTab[] = [];
-let windowState: Record<string, number | "idle" | "closed" | null> = {};
+let windowState: Record<string, number | "idle" | "closed" | "crashed" | null> = {};
 const handedOver: [string, string | undefined][] = [];
 const calls: [number, { method: string }][] = [];
 const assistant = {
@@ -193,7 +193,7 @@ describe("an assistant's requests on the Mac", () => {
     expect(handedOver).toContainEqual(["S9", "released"]);
   });
 
-  it("tells a session its tab went idle or was taken over", async () => {
+  it("tells a session its tab went idle, was taken over or broke off", async () => {
     windowState["S1"] = "idle";
     expect((await request("get_model")).error).toMatch(
       /went back to the user after \d+ minutes without a request/,
@@ -201,6 +201,11 @@ describe("an assistant's requests on the Mac", () => {
     windowState["S1"] = "closed";
     expect((await request("get_model")).error).toMatch(
       /The user took the project over or closed your meerCAD tab/,
+    );
+    // Its page ran out of memory or crashed: said so, not left waiting.
+    windowState["S1"] = "crashed";
+    expect((await request("get_model")).error).toMatch(
+      /broke off \(out of memory or a crash\).*open_project/,
     );
     windowState["S1"] = tabs.findIndex((t) => t.session === "S1") + 1;
   });

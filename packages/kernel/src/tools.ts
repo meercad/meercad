@@ -3,7 +3,7 @@
 import type { TopoDS_Shape } from "replicad-opencascadejs";
 import { Arena } from "./arena.js";
 import type { Body } from "./body.js";
-import { bounds, boundsOverlap } from "./boolean.js";
+import { bodyBounds, bounds, boundsOverlap } from "./boolean.js";
 import { meshBody, type BodyMesh } from "./mesh.js";
 import { texturedMesh, texturesOf } from "./texture.js";
 import type { OC } from "./occt.js";
@@ -354,7 +354,14 @@ export function clearances(
       if (!skip.includes(id)) shapes.set(id, placed(oc, arena, body.shape, poses[id]));
     }
 
-    const box = new Map([...shapes].map(([id, shape]) => [id, bounds(oc, arena, shape)]));
+    // A part that stays where it was modelled has its box from before (worked out once per part):
+    // a sweep of 49 poses over 600 parts measured every part's box at every pose.
+    const box = new Map(
+      [...shapes].map(([id, shape]) => [
+        id,
+        poses[id] ? bounds(oc, arena, shape) : bodyBounds(oc, state.bodies.get(id)!),
+      ]),
+    );
     const grow = (b: ReturnType<typeof bounds>) => ({
       min: b.min.map((v) => v - within) as typeof b.min,
       max: b.max.map((v) => v + within) as typeof b.max,

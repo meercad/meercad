@@ -4,7 +4,6 @@
  * into the document's `blobs`, so ten versions of a scanned part hold the scan once.
  */
 import type { Feature, MeercadDocument, Version, VersionState } from "@meercad/schema";
-import { cloneJson } from "./clone.js";
 
 /** Contents shorter than this stay in the version itself. */
 const INLINE = 4096;
@@ -39,7 +38,9 @@ export function snapshot(
   at: number,
   blobs: Record<string, string>,
 ): Version {
-  const { format: _f, ...state } = cloneJson(designOf(doc));
+  // A copy of the design's top level only: its steps and everything else are shared with the
+  // design (a document is never changed in place, see applyOp).
+  const { format: _f, ...state } = { ...designOf(doc) };
 
   const keep = (data: string) => {
     if (data.length < INLINE) return data;
@@ -86,7 +87,7 @@ export function snapshot(
 
 /** A version as a whole document, imports filled in again; the file's versions and blobs are kept. */
 export function restored(doc: MeercadDocument, version: Version): MeercadDocument {
-  const state: VersionState = cloneJson(version.state);
+  const state: VersionState = { ...version.state };
   state.features = state.features.map((feature): Feature => {
     if (feature.op === "lithophane" && feature.image.pixels.startsWith("blob:")) {
       const pixels = doc.blobs?.[feature.image.pixels];
@@ -248,3 +249,40 @@ export function versionChanges(
 }
 
 const sorted = (o: object) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)));
+
+const versionTexts = new WeakMap<Version, string>();
+const blobTexts = new WeakMap<Record<string, string>, string>();
+
+/**
+ * A document as the text of its file. A saved version never changes, so its text is written once
+ * and kept: saving a design of 90 versions after every change then writes the design itself anew
+ * (half a megabyte) instead of turning 40 MB of versions into text each time. The design is
+ * indented for reading; each version stands on one line.
+ */
+export function documentText(doc: MeercadDocument): string {
+  const { versions, blobs, ...design } = doc;
+  const text = JSON.stringify(design, null, 2);
+  if (!versions && !blobs) return `${text}\n`;
+
+  const parts: string[] = [];
+
+  if (versions) {
+    const lines = versions.map((version) => {
+      let line = versionTexts.get(version);
+      if (line === undefined) versionTexts.set(version, (line = JSON.stringify(version)));
+
+      return `    ${line}`;
+    });
+    parts.push(`  "versions": [\n${lines.join(",\n")}\n  ]`);
+  }
+
+  if (blobs) {
+    let line = blobTexts.get(blobs);
+    if (line === undefined) blobTexts.set(blobs, (line = JSON.stringify(blobs)));
+
+    parts.push(`  "blobs": ${line}`);
+  }
+
+  // The design's text ends "\n}": the rest goes in before that.
+  return `${text.slice(0, -2)},\n${parts.join(",\n")}\n}\n`;
+}

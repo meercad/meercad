@@ -28,7 +28,7 @@ describe("ops for what the parts list shows", () => {
 
   it("draws parts see-through and solid again", () => {
     const d = applyOp(doc(), { type: "set_see_through", parts: ["im1", "ex1"], on: true });
-    expect(d.seeThrough?.sort()).toEqual(["ex1", "im1"]);
+    expect([...(d.seeThrough ?? [])].sort()).toEqual(["ex1", "im1"]);
     expect(
       applyOp(applyOp(d, { type: "set_see_through", parts: ["im1"], on: false }), {
         type: "set_see_through",

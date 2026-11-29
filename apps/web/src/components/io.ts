@@ -43,6 +43,7 @@ import {
   restored,
   versionChanges,
   versionFile,
+  documentText,
 } from "@meercad/model";
 import { threeMfParts } from "../lib/printParts";
 import {
@@ -775,7 +776,7 @@ export function exportSketch(sketchId: string, format: "dxf" | "svg"): void {
 }
 
 export function saveFile(): void {
-  download(`${baseName()}.meercad`, JSON.stringify(currentDoc(), null, 2));
+  download(`${baseName()}.meercad`, documentText(currentDoc()));
 }
 
 /**

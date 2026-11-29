@@ -511,17 +511,19 @@ ipcMain.handle("projects:load", async (_e, id: string) => {
     name: nameOf(id),
     folder: folderOf(id),
     updatedAt: st.mtimeMs,
-    doc: JSON.parse(await readFile(projectPath(id), "utf8")),
+    // The file's text: the page reads it. Read here, a big design (90 versions) was built as
+    // objects twice and copied between the processes piece by piece.
+    text: await readFile(projectPath(id), "utf8"),
   };
 });
 ipcMain.handle(
   "projects:save",
-  async (event, p: { id: string; doc: unknown; thumbnail?: string; look?: number }) => {
+  async (event, p: { id: string; doc?: unknown; text?: string; thumbnail?: string; look?: number }) => {
     await mkdir(dirname(projectPath(p.id)), { recursive: true });
 
     // Write atomically so a crash never leaves a half-written project.
     const tmp = `${projectPath(p.id)}.tmp`;
-    const bytes = Buffer.from(`${JSON.stringify(p.doc, null, 2)}\n`);
+    const bytes = Buffer.from(typeof p.text === "string" ? p.text : `${JSON.stringify(p.doc, null, 2)}\n`);
     await writeFile(tmp, bytes);
     await rename(tmp, projectPath(p.id));
     // Other windows drop what they keep of it in memory (a tab in the background).
@@ -1152,6 +1154,12 @@ function createWindow(): BrowserWindow {
   win.on("moved", () => applyUiScale(win));
   win.on("resize", placeAssistants);
   guardNavigation(win.webContents);
+  // The page's process broke off (out of memory, a crash): load it again instead of leaving a
+  // blank window; the projects are as they were last saved.
+  win.webContents.on("render-process-gone", (_e, details) => {
+    console.error(`[window] the page broke off: ${details.reason}, exit code ${details.exitCode}`);
+    if (details.reason !== "clean-exit" && !win.isDestroyed()) win.webContents.reload();
+  });
   // MEERCAD_MCP_BRIDGE=off keeps a test run's window away from the user's assistants.
   void win.loadURL(
     `${DEV ? DEV_URL : "app://meercad/"}${process.env["MEERCAD_MCP_BRIDGE"] === "off" ? "?bridge=off" : ""}`,
@@ -1308,6 +1316,24 @@ function openAssistantView(session: string, client: string): AssistantView {
   );
 
   const id = contents.id;
+  // The page's process is gone (out of memory, a crash, killed): nothing will ever answer its
+  // open requests, and its session waited 15 minutes on each of them while the app looked idle.
+  // They fail at once with the reason, and the tab goes, so the session can open the project again.
+  contents.on("render-process-gone", (_e, details) => {
+    console.error(
+      `[assistant] the tab of ${client} (${a.name ?? "no project"}) broke off: ${details.reason}, exit code ${details.exitCode}`,
+    );
+    endedSessions.set(session, "crashed");
+
+    for (const [callId, c] of bridgeCalls) {
+      if (c.window !== id) continue;
+
+      bridgeCalls.delete(callId);
+      c.reject(new Error(`${TAB_CRASHED} (${details.reason})`));
+    }
+
+    closeView(a);
+  });
   contents.once("destroyed", () => {
     assistantViews.delete(id);
     if (!endedSessions.has(session)) endedSessions.set(session, "closed");
@@ -1329,6 +1355,10 @@ function openAssistantView(session: string, client: string): AssistantView {
 
   return a;
 }
+
+/** The same words as apps/web/src/lib/mcpBridge.ts gives the session's later requests. */
+const TAB_CRASHED =
+  "Your meerCAD tab broke off (out of memory or a crash) and was closed. The project is as it was last saved. Open it again (open_project) to go on, and tell the user what you were doing when it happened.";
 
 const CLOSED =
   "The user closed your meerCAD tab or took the project over. Open the project again (open_project) to go on.";

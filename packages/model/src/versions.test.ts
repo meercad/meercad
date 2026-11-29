@@ -1,7 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { emptyDocument, validateDocument, type MeercadDocument } from "@meercad/schema";
 import { applyOp } from "./store.js";
-import { freeVersionName, restored, snapshot, versionChanges, versionFile } from "./versions.js";
+import {
+  documentText,
+  freeVersionName,
+  restored,
+  snapshot,
+  versionChanges,
+  versionFile,
+} from "./versions.js";
 
 describe("reference models in versions", () => {
   it("keeps a large reference model once in blobs and restores it", () => {
@@ -82,5 +89,56 @@ describe("versions as backup files", () => {
     });
     expect(freeVersionName(doc, "a")).toBe("a (3)");
     expect(freeVersionName(doc, "b")).toBe("b");
+  });
+});
+
+describe("documentText", () => {
+  const base = (): MeercadDocument => ({
+    format: "meercad/1",
+    params: { w: "10 mm" },
+    rollback: null,
+    features: [{ id: "b1", op: "primitive", shape: "box", size: ["w", 10, 10], mode: "new_body" }],
+  });
+
+  it("writes a design without versions as before, indented", () => {
+    const doc = base();
+
+    expect(documentText(doc)).toBe(`${JSON.stringify(doc, null, 2)}\n`);
+  });
+
+  it("writes versions and blobs so that reading gives the document back", () => {
+    let doc = applyOp(base(), { type: "save_version", name: "one" });
+    doc = applyOp(doc, { type: "set_param", name: "w", expr: "12 mm" });
+    doc = applyOp(doc, { type: "save_version", name: 'two "quoted" }' });
+    doc = { ...doc, blobs: { "blob:1:x": "A".repeat(5000) } };
+
+    const text = documentText(doc);
+    expect(JSON.parse(text)).toEqual(doc);
+    expect(text.endsWith("}\n")).toBe(true);
+    // The design stays readable; each version is one line.
+    expect(text).toContain('\n  "params": {\n    "w": "12 mm"\n  }');
+    expect(text.split("\n").filter((line) => line.startsWith('    {"name":'))).toHaveLength(2);
+
+    // Blobs alone, too.
+    const { versions: _v, ...onlyBlobs } = doc;
+    expect(JSON.parse(documentText(onlyBlobs))).toEqual(onlyBlobs);
+  });
+
+  it("turns a version into text once, however often the document is saved", () => {
+    let doc = applyOp(base(), { type: "save_version", name: "one" });
+    const first = documentText(doc);
+    const stringify = vi.spyOn(JSON, "stringify");
+
+    try {
+      doc = applyOp(doc, { type: "set_param", name: "w", expr: "12 mm" });
+      stringify.mockClear();
+
+      const second = documentText(doc);
+      // Only the design itself was written anew.
+      expect(stringify).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(second).versions).toEqual(JSON.parse(first).versions);
+    } finally {
+      stringify.mockRestore();
+    }
   });
 });

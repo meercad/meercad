@@ -43,6 +43,7 @@ import {
   partMaterial,
   versionFile,
   withMotion,
+  documentText,
 } from "@meercad/model";
 import type { ViewName } from "@meercad/kernel/client";
 import { partName } from "./features";
@@ -530,6 +531,8 @@ async function route(req: BridgeRequest): Promise<unknown> {
     );
   }
 
+  if (tab === "crashed") throw new Error(TAB_CRASHED);
+
   if (tab === "closed") {
     throw new Error(
       "The user took the project over or closed your meerCAD tab. Open the project again (open_project) to go on, or ask the user first.",
@@ -829,6 +832,10 @@ function openSummary(out: RebuildOutput) {
 }
 
 /** Ops that only file the design away or rename what was filed: the model itself stays as it is. */
+/** What a session hears after its tab's page broke off (apps/desktop sends the same at that moment). */
+export const TAB_CRASHED =
+  "Your meerCAD tab broke off (out of memory or a crash) and was closed. The project is as it was last saved. Open it again (open_project) to go on, and tell the user what you were doing when it happened.";
+
 const VERSION_OPS = new Set(["save_version", "rename_version", "delete_version"]);
 
 function summary(out: RebuildOutput) {
@@ -1333,9 +1340,8 @@ async function handle(req: BridgeRequest): Promise<unknown> {
 
         return {
           files: {
-            "model.meercad": toB64(
-              JSON.stringify(version ? versionFile(currentDoc(), version) : currentDoc(), null, 2),
-            ),
+            // The file's text as saving writes it: each version's text is there already.
+            "model.meercad": toB64(documentText(version ? versionFile(currentDoc(), version) : currentDoc())),
           },
         };
       }
@@ -1435,6 +1441,7 @@ async function handle(req: BridgeRequest): Promise<unknown> {
           ...(typeof p["fasteners"] === "boolean" ? { fasteners: p["fasteners"] } : {}),
           ...(typeof p["touchBelow"] === "number" ? { touchBelow: p["touchBelow"] } : {}),
           ...(typeof p["most"] === "number" ? { most: p["most"] } : {}),
+          ...(typeof p["seconds"] === "number" ? { seconds: p["seconds"] } : {}),
         });
       }
 

@@ -12,7 +12,7 @@ import { renameInExpr } from "./expr.js";
 import { FIT_VAR } from "./fit.js";
 import { mapFeatureExprs } from "./resolve.js";
 import { designOf, pruneBlobs, restored, snapshot } from "./versions.js";
-import { cloneJson } from "./clone.js";
+import { cloneJson, frozenInTests } from "./clone.js";
 
 export class OpError extends Error {}
 
@@ -22,7 +22,23 @@ export function applyOp(doc: MeercadDocument, input: unknown): MeercadDocument {
   if (!v.ok) throw new OpError(`invalid op: ${v.errors.join("; ")}`);
 
   const op = v.value;
-  const next = cloneJson(doc);
+  // The new document shares with the old one everything the op leaves alone: the steps (a changed
+  // step is a new object in a new list), the saved versions, the imported files. A design of 2100
+  // steps with 90 versions took 65 MB more with every change while each one copied all of it for
+  // the undo history, until the app ran out of memory (2026-11-29). What an op changes in place it
+  // takes a copy of first (`own`).
+  const next: MeercadDocument = { ...doc, features: doc.features.slice(), params: { ...doc.params } };
+  const owned = new Set<string>();
+
+  const own = <K extends "variants" | "mechanism" | "materials" | "partMaterials" | "references">(
+    key: K,
+  ): MeercadDocument[K] => {
+    if (!owned.has(key) && next[key] !== undefined) next[key] = cloneJson(next[key]);
+
+    owned.add(key);
+
+    return next[key];
+  };
 
   switch (op.type) {
     case "add_features": {
@@ -89,7 +105,7 @@ export function applyOp(doc: MeercadDocument, input: unknown): MeercadDocument {
         mapFeatureExprs(feature, (expr) => renameInExpr(expr, op.name, op.to)),
       );
 
-      for (const variant of next.variants ?? []) {
+      for (const variant of own("variants") ?? []) {
         variant.params = Object.fromEntries(
           Object.entries(variant.params).map(([k, expr]) => [
             k === op.name ? op.to : k,
@@ -98,11 +114,12 @@ export function applyOp(doc: MeercadDocument, input: unknown): MeercadDocument {
         );
       }
 
-      if (next.mechanism) {
+      if (own("mechanism")) {
         const ren = (expr: Expr) => renameInExpr(expr, op.name, op.to);
-        for (const j of next.mechanism.joints) if (j.limits) j.limits = [ren(j.limits[0]), ren(j.limits[1])];
-        for (const coupling of next.mechanism.couplings ?? []) coupling.ratio = ren(coupling.ratio);
-        if (next.mechanism.clearance !== undefined) next.mechanism.clearance = ren(next.mechanism.clearance);
+        const mechanism = next.mechanism!;
+        for (const j of mechanism.joints) if (j.limits) j.limits = [ren(j.limits[0]), ren(j.limits[1])];
+        for (const coupling of mechanism.couplings ?? []) coupling.ratio = ren(coupling.ratio);
+        if (mechanism.clearance !== undefined) mechanism.clearance = ren(mechanism.clearance);
       }
 
       if (next.fit !== undefined) next.fit = renameInExpr(next.fit, op.name, op.to);
@@ -117,7 +134,7 @@ export function applyOp(doc: MeercadDocument, input: unknown): MeercadDocument {
 
       if (op.expr === null) {
         delete next.params[op.name];
-        for (const variant of next.variants ?? []) delete variant.params[op.name];
+        for (const variant of own("variants") ?? []) delete variant.params[op.name];
       } else {
         next.params[op.name] = op.expr;
       }
@@ -142,7 +159,7 @@ export function applyOp(doc: MeercadDocument, input: unknown): MeercadDocument {
           ? { versions: doc.versions, ...(doc.blobs ? { blobs: doc.blobs } : {}) }
           : {};
 
-      return checked({ ...op.doc, ...keep });
+      return frozenInTests(checked({ ...op.doc, ...keep }));
     }
     case "set_part_color": {
       const colors = { ...(next.partColors ?? {}) };
@@ -195,7 +212,7 @@ export function applyOp(doc: MeercadDocument, input: unknown): MeercadDocument {
 
       break;
     case "set_joint": {
-      const mechanism = (next.mechanism ??= { joints: [] });
+      const mechanism = own("mechanism") ?? (next.mechanism = { joints: [] });
       const i = mechanism.joints.findIndex((j) => j.id === op.joint.id);
       if (i >= 0) mechanism.joints[i] = cloneJson(op.joint);
       else mechanism.joints.push(cloneJson(op.joint));
@@ -203,7 +220,7 @@ export function applyOp(doc: MeercadDocument, input: unknown): MeercadDocument {
       break;
     }
     case "delete_joint": {
-      const mechanism = next.mechanism;
+      const mechanism = own("mechanism");
       if (!mechanism?.joints.some((j) => j.id === op.id)) throw new OpError(`unknown joint "${op.id}"`);
 
       mechanism.joints = mechanism.joints.filter((j) => j.id !== op.id);
@@ -231,7 +248,7 @@ export function applyOp(doc: MeercadDocument, input: unknown): MeercadDocument {
       break;
     }
     case "set_coupling": {
-      const mechanism = (next.mechanism ??= { joints: [] });
+      const mechanism = own("mechanism") ?? (next.mechanism = { joints: [] });
       const list = (mechanism.couplings ??= []);
       const i = list.findIndex((coupling) => coupling.id === op.coupling.id);
       if (i >= 0) list[i] = cloneJson(op.coupling);
@@ -267,7 +284,7 @@ export function applyOp(doc: MeercadDocument, input: unknown): MeercadDocument {
         );
       }
 
-      const list = (next.materials ??= []);
+      const list = own("materials") ?? (next.materials = []);
       const i = list.findIndex((x) => x.id === material.id);
       if (i >= 0) list[i] = material;
       else list.push(material);
@@ -280,7 +297,7 @@ export function applyOp(doc: MeercadDocument, input: unknown): MeercadDocument {
       if (!material) throw new OpError(`no own material "${op.id}"`);
 
       // Parts keep what they are made of: the base material.
-      for (const [part, id] of Object.entries(next.partMaterials ?? {})) {
+      for (const [part, id] of Object.entries(own("partMaterials") ?? {})) {
         if (id === op.id) next.partMaterials![part] = material.base;
       }
 
@@ -290,7 +307,7 @@ export function applyOp(doc: MeercadDocument, input: unknown): MeercadDocument {
       break;
     }
     case "set_variant": {
-      const list = (next.variants ??= []);
+      const list = own("variants") ?? (next.variants = []);
       const i = list.findIndex((variant) => variant.name === op.name);
       const name = op.rename ?? op.name;
 
@@ -346,7 +363,7 @@ export function applyOp(doc: MeercadDocument, input: unknown): MeercadDocument {
       if (!version) throw new OpError(`unknown version "${op.name}"`);
 
       try {
-        return checked(restored(next, version));
+        return frozenInTests(checked(restored(next, version)));
       } catch (error) {
         throw error instanceof OpError
           ? new OpError(`version "${op.name}" cannot be restored: ${error.message}`)
@@ -361,7 +378,7 @@ export function applyOp(doc: MeercadDocument, input: unknown): MeercadDocument {
         throw new OpError(`a version named "${op.to}" already exists`);
       }
 
-      version.name = op.to;
+      next.versions = next.versions!.map((x) => (x === version ? { ...x, name: op.to } : x));
       break;
     }
     case "delete_version": {
@@ -369,12 +386,13 @@ export function applyOp(doc: MeercadDocument, input: unknown): MeercadDocument {
 
       next.versions = next.versions.filter((x) => x.name !== op.name);
       if (!next.versions.length) delete next.versions;
+      if (next.blobs) next.blobs = { ...next.blobs };
 
       pruneBlobs(next);
       break;
     }
     case "set_reference": {
-      const list = (next.references ??= []);
+      const list = own("references") ?? (next.references = []);
       const i = list.findIndex((reference) => reference.id === op.reference.id);
       if (i >= 0) list[i] = cloneJson(op.reference);
       else list.push(cloneJson(op.reference));
@@ -392,7 +410,7 @@ export function applyOp(doc: MeercadDocument, input: unknown): MeercadDocument {
       break;
     }
     case "delete_coupling": {
-      const mechanism = next.mechanism;
+      const mechanism = own("mechanism");
 
       if (!mechanism?.couplings?.some((coupling) => coupling.id === op.id)) {
         throw new OpError(`unknown coupling "${op.id}"`);
@@ -404,7 +422,7 @@ export function applyOp(doc: MeercadDocument, input: unknown): MeercadDocument {
       break;
     }
     case "set_motion": {
-      const mechanism = (next.mechanism ??= { joints: [] });
+      const mechanism = own("mechanism") ?? (next.mechanism = { joints: [] });
       const list = (mechanism.motions ??= []);
       const motion = cloneJson(op.motion);
       motion.keys.sort((a, b) => a.at - b.at);
@@ -416,7 +434,7 @@ export function applyOp(doc: MeercadDocument, input: unknown): MeercadDocument {
       break;
     }
     case "delete_motion": {
-      const mechanism = next.mechanism;
+      const mechanism = own("mechanism");
       if (!mechanism?.motions?.some((x) => x.id === op.id)) throw new OpError(`unknown motion "${op.id}"`);
 
       mechanism.motions = mechanism.motions.filter((x) => x.id !== op.id);
@@ -426,7 +444,7 @@ export function applyOp(doc: MeercadDocument, input: unknown): MeercadDocument {
     }
   }
 
-  return checked(next);
+  return frozenInTests(checked(next));
 }
 
 function checked(doc: unknown): MeercadDocument {

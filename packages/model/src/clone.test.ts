@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MeercadDocument } from "@meercad/schema";
-import { cloneJson } from "./clone.js";
+import { cloneJson, deepFreeze, frozenInTests } from "./clone.js";
 import { DocumentStore } from "./store.js";
 
 describe("cloneJson", () => {
@@ -61,5 +61,98 @@ describe("a design with a large imported file", () => {
 
     expect(store.doc.params).toEqual({ a: 29 });
     expect(store.doc.versions).toBeUndefined();
+  });
+});
+
+describe("documents share what a change leaves alone", () => {
+  /** A design of `steps` boxes with `versions` saved versions of it. */
+  function big(steps: number, versions: number): DocumentStore {
+    const features = Array.from({ length: steps }, (_, i) => ({
+      id: `b${i}`,
+      op: "primitive" as const,
+      shape: "box" as const,
+      size: [10, 10, 10] as [number, number, number],
+      center: [i * 20, 0, 0] as [number, number, number],
+      mode: "new_body" as const,
+    }));
+    const store = new DocumentStore({ format: "meercad/1", params: {}, rollback: null, features });
+    for (let v = 0; v < versions; v++) store.apply({ type: "save_version", name: `v${v}` });
+
+    return store;
+  }
+
+  it("keeps the steps, the versions and the mechanism of the document before", () => {
+    const store = big(50, 3);
+    store.apply({
+      type: "set_joint",
+      joint: { id: "j1", type: "fixed", a: "b1", b: "b0", anchor: { axis: { ref: "origin.Z" } } },
+    });
+
+    const before = store.doc;
+    const after = store.apply({ type: "edit_feature", id: "b7", patch: { size: [1, 2, 3] } });
+
+    expect(after.features[7]).not.toBe(before.features[7]);
+    expect(after.features[6]).toBe(before.features[6]);
+    expect(after.versions).toBe(before.versions);
+    expect(after.mechanism).toBe(before.mechanism);
+    expect(before.features[7]).toMatchObject({ size: [10, 10, 10] });
+
+    // What an op changes in place is its own copy.
+    const moved = store.apply({
+      type: "set_joint",
+      joint: { id: "j1", type: "fixed", a: "b2", b: "b0", anchor: { axis: { ref: "origin.Z" } } },
+    });
+    expect(moved.mechanism).not.toBe(after.mechanism);
+    expect(after.mechanism!.joints[0]!.a).toBe("b1");
+
+    // A version saved now holds the very steps of the design, and renaming it leaves the old list alone.
+    const saved = store.apply({ type: "save_version", name: "now" });
+    expect(saved.versions!.at(-1)!.state.features[6]).toBe(saved.features[6]);
+
+    const renamed = store.apply({ type: "rename_version", name: "now", to: "then" });
+    expect(saved.versions!.at(-1)!.name).toBe("now");
+    expect(renamed.versions!.at(-1)!.name).toBe("then");
+    expect(renamed.versions![0]).toBe(saved.versions![0]);
+
+    store.undo();
+    store.undo();
+    store.undo();
+    expect(store.doc).toBe(after);
+  });
+
+  it("a restored version shares its steps with the version", () => {
+    const store = big(20, 1);
+    store.apply({ type: "delete_feature", id: "b19" });
+
+    const back = store.apply({ type: "restore_version", name: "v0" });
+    expect(back.features).toHaveLength(20);
+    expect(back.features[3]).toBe(back.versions![0]!.state.features[3]);
+  });
+
+  it("2000 steps and 90 versions: a hundred changes take a few megabytes, not 65 each", () => {
+    const store = big(2000, 90);
+    const megabytes = () => process.memoryUsage().heapUsed / 1e6;
+    const before = megabytes();
+    const started = performance.now();
+
+    for (let i = 0; i < 100; i++) store.apply({ type: "set_param", name: "a", expr: i });
+
+    expect(megabytes() - before).toBeLessThan(150);
+    expect(performance.now() - started).toBeLessThan(5000);
+  });
+
+  it("under test a document cannot be changed in place", () => {
+    const store = big(3, 1);
+
+    expect(Object.isFrozen(store.doc.features[0])).toBe(true);
+    expect(() => {
+      (store.doc.features as unknown[]).push({});
+    }).toThrow(TypeError);
+    expect(deepFreeze(5)).toBe(5);
+    expect(deepFreeze(null)).toBeNull();
+
+    const loose = { a: [{ b: 1 }] };
+    expect(frozenInTests(loose)).toBe(loose);
+    expect(Object.isFrozen(loose.a[0])).toBe(true);
   });
 });

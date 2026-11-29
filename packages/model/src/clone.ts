@@ -17,3 +17,26 @@ export function cloneJson<T>(value: T): T {
 
   return value;
 }
+
+/**
+ * Makes a document and all it holds unchangeable, in test runs only. Documents share their parts
+ * with the documents before them in the undo history and with their saved versions; code that
+ * changed one in place would change them all, and under test that throws instead. Parts frozen
+ * earlier are not walked again.
+ */
+export function frozenInTests<T>(value: T): T {
+  return TESTING ? deepFreeze(value) : value;
+}
+
+const TESTING =
+  typeof process !== "undefined" &&
+  (process.env as Record<string, string | undefined>)["NODE_ENV"] === "test";
+
+export function deepFreeze<T>(value: T): T {
+  if (value === null || typeof value !== "object" || Object.isFrozen(value)) return value;
+
+  Object.freeze(value);
+  for (const item of Object.values(value)) deepFreeze(item);
+
+  return value;
+}
