@@ -43,6 +43,7 @@ import {
   partMaterial,
   versionFile,
   withMotion,
+  documentText,
 } from "@meercad/model";
 import type { ViewName } from "@meercad/kernel/client";
 import { partName } from "./features";
@@ -1339,9 +1340,8 @@ async function handle(req: BridgeRequest): Promise<unknown> {
 
         return {
           files: {
-            "model.meercad": toB64(
-              JSON.stringify(version ? versionFile(currentDoc(), version) : currentDoc(), null, 2),
-            ),
+            // The file's text as saving writes it: each version's text is there already.
+            "model.meercad": toB64(documentText(version ? versionFile(currentDoc(), version) : currentDoc())),
           },
         };
       }

@@ -104,6 +104,13 @@ describe("kept results for opening", () => {
     expect(cache.outputKey(changed, opts)).not.toBe(key);
     expect(cache.outputKey(doc, { ...opts, coarse: 2 })).not.toBe(key);
     expect(cache.outputKey(doc, { ...opts, textures: false })).not.toBe(key);
+
+    // Saved versions build nothing: with or without them the same result is found again.
+    const withVersion = {
+      ...doc,
+      versions: [{ name: "v1", at: 1, state: { params: {}, features: [], rollback: null } }],
+    };
+    expect(cache.outputKey(withVersion as MeercadDocument, opts)).toBe(key);
     expect(cache.outputKey(doc, { ...opts, build: "/assets/kernel.worker-def456.js" })).not.toBe(key);
     expect(cache.hashText("a")).not.toBe(cache.hashText("b"));
   });

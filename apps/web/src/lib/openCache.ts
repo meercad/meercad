@@ -14,6 +14,7 @@
  * build (the worker script's URL carries a content hash in a built app). The least recently used
  * entries go once the cache is larger than its budget.
  */
+import { designOf } from "@meercad/model";
 import type { RebuildOutput } from "@meercad/kernel/client";
 import type { MeercadDocument } from "@meercad/schema";
 
@@ -69,7 +70,9 @@ export function hashText(s: string): string {
 
 /** Identifies a build result: the document as a whole, the mesh settings and the kernel build. */
 export function outputKey(doc: MeercadDocument, opts: MeshOptions): string {
-  const text = JSON.stringify(doc);
+  // The design alone: saved versions change nothing of what is built, and a design with 90 of
+  // them was 40 MB of text to hash after every rebuild.
+  const text = JSON.stringify(designOf(doc));
 
   return `${FORMAT}|${opts.build}|${opts.coarse}|${opts.textures ? 1 : 0}|${text.length}|${hashText(text)}`;
 }
