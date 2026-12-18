@@ -77,5 +77,6 @@ class AppViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(ICloudPlugin())
         bridge?.registerPluginInstance(StorePlugin())
         bridge?.registerPluginInstance(ARPlugin())
+        if let webView { FoldBridge.install(on: webView, in: view) }
     }
 }

@@ -6,6 +6,7 @@ import { App } from "./App";
 import { desktop } from "./lib/persistence";
 import { nativeApp } from "./lib/native";
 import { installLongPressMenus } from "./lib/gestures";
+import { installFold } from "./lib/fold";
 import { installKeyboardDetection } from "./lib/keyboard";
 import { installProbe, uiTesting } from "./lib/uitestProbe";
 import { detectBetaBuild } from "./lib/beta";
@@ -33,6 +34,7 @@ if (import.meta.env.DEV || uiTesting()) {
 }
 
 installKeyboardDetection();
+installFold();
 
 // meerCAD is the Mac and iPad app; opened anywhere else (a browser on the dev server) it says so.
 const root = createRoot(document.getElementById("root")!);

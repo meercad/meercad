@@ -4349,6 +4349,25 @@ html.native body {
   overscroll-behavior: none;
 }
 
+/* iPhone Duo partly open (lib/fold.ts): centred dialogs keep off the fold. Held like a book they move
+   to the right half; standing like a small laptop, to the upper half, facing the user. */
+html[data-fold] .modal-backdrop {
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+}
+html[data-fold="vertical"] .modal-backdrop {
+  padding-left: var(--fold-end);
+}
+html[data-fold="horizontal"] .modal-backdrop {
+  padding-bottom: calc(100vh - var(--fold-start));
+}
+html[data-fold="horizontal"] .palette-backdrop {
+  padding-top: max(12px, var(--safe-top));
+}
+html[data-fold] .modal-backdrop > * {
+  max-width: calc(100% - 16px);
+  max-height: calc(100% - 16px);
+}
+
 /* about dialog */
 .about-tabs {
   display: flex;
