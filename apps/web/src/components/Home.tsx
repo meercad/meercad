@@ -889,13 +889,17 @@ function openExample(example: Example): Promise<void> {
 }
 
 async function openExampleNow(example: Example): Promise<void> {
-  if (!example.url) return newProject(structuredClone(example.doc), t(example.name), true);
+  if (!example.url) {
+    await newProject(structuredClone(example.doc), t(example.name), true, true);
+
+    return;
+  }
 
   const task = startTask(t("Opening {name}", { name: t(example.name) }), null, { untilEditor: true });
 
   try {
     const doc = (await (await fetch(example.url)).json()) as MeercadDocument;
-    await newProject(doc, t(example.name));
+    await newProject(doc, t(example.name), false, true);
   } catch (error) {
     toast(
       t("Could not open {name}: {error}", { name: t(example.name), error: (error as Error).message }),

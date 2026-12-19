@@ -47,6 +47,7 @@ import { isCompact } from "./lib/layout";
 import type { PaceCurve, ProgressPoint } from "./lib/eta";
 import { t } from "./lib/i18n";
 import { openGuard, tasksOnEditor } from "./lib/opening";
+import { mayCreateDesign, openPro } from "./lib/pro";
 
 export interface DialogState {
   feature: Feature;
@@ -1226,12 +1227,23 @@ export function withPrinterFit(doc: MeercadDocument): MeercadDocument {
   return fit === null || doc.fit !== undefined ? doc : { ...doc, fit: `${fit} mm` };
 }
 
-/** `fresh`: a starter model rather than a file, which takes this device's settings like a blank design. */
+/**
+ * `fresh`: a starter model rather than a file, which takes this device's settings like a blank design.
+ * `example`: a copy of an example or the fit test, which is not an own design and so is always free.
+ * False when the free designs are used up without Pro: the paywall opens instead.
+ */
 export async function newProject(
   doc: MeercadDocument = emptyDocument(),
   name = t("Untitled part"),
   fresh = false,
-): Promise<void> {
+  example = false,
+): Promise<boolean> {
+  if (!example && !(await mayCreateDesign())) {
+    openPro("limit");
+
+    return false;
+  }
+
   await flushSave();
 
   // A blank design starts in the measuring system chosen in Settings.
@@ -1252,6 +1264,8 @@ export async function newProject(
   const meta = await createProject(name, doc, get().project?.folder ?? get().folder);
   loadDoc(doc, meta);
   history.replaceState(null, "", `#/p/${encodeURIComponent(meta.id)}`);
+
+  return true;
 }
 
 function loadDoc(doc: MeercadDocument, meta: ProjectMeta, store?: DocumentStore): void {

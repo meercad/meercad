@@ -96,6 +96,14 @@ const api = {
     count: () => ipcRenderer.invoke("storage:count"),
     set: (p: { dir: string; move: boolean }) => ipcRenderer.invoke("storage:set", p),
   },
+  /** meerCAD Pro in the App Store build (StoreKit 2); null answers outside it. Changes come as "store". */
+  store: {
+    products: () => ipcRenderer.invoke("store:call", "products"),
+    entitlements: () => ipcRenderer.invoke("store:call", "entitlements"),
+    purchase: (id: string) => ipcRenderer.invoke("store:call", "purchase", id),
+    restore: () => ipcRenderer.invoke("store:call", "restore"),
+    manage: () => ipcRenderer.invoke("store:manage"),
+  },
   photos: {
     build: (folder?: string) => ipcRenderer.invoke("photos:build", folder),
     cancel: () => ipcRenderer.invoke("photos:cancel"),
@@ -133,6 +141,7 @@ const api = {
       | "project-saved"
       | "error"
       | "photos-progress"
+      | "store"
       | "ui-scale"
       | "bridge-request"
       | "release-project"

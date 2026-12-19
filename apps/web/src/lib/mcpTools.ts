@@ -592,7 +592,7 @@ export async function openExample(which: number | string) {
   const doc = example.url
     ? ((await (await fetch(example.url)).json()) as MeercadDocument)
     : structuredClone(example.doc);
-  await newProject(doc, t(example.name));
+  await newProject(doc, t(example.name), false, true);
 
   return { project: useApp.getState().project };
 }

@@ -12,6 +12,7 @@ import {
   Mouse,
   Printer,
   Ruler,
+  Sparkles,
   TriangleAlert,
   Type,
   X,
@@ -27,6 +28,8 @@ import { BED_PRESETS, DEFAULT_BED, type Bed } from "../lib/printBed";
 import { DEFAULT_FIT } from "@meercad/model";
 import { openFitTest } from "../lib/fit";
 import { BETA_FEATURES, setBeta, useBeta } from "../lib/beta";
+import { manageSubscription, openPro, ownDesignCount, proUnlocked, usePro } from "../lib/pro";
+import { FREE_DESIGNS } from "../lib/proLimit";
 
 export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
   const [open, setOpen] = useState(false);
@@ -95,6 +98,8 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
             <X />
           </button>
         </header>
+
+        <ProSection />
 
         <section>
           <h3>
@@ -470,6 +475,46 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
         <BetaSection />
       </div>
     </div>
+  );
+}
+
+/** meerCAD Pro: only in the App Store builds, where it is sold. */
+function ProSection() {
+  const store = usePro((state) => state.store);
+  const unlocked = usePro(proUnlocked);
+  const [own, setOwn] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (store && !unlocked) void ownDesignCount().then(setOwn, () => setOwn(null));
+  }, [store, unlocked]);
+
+  if (!store) return null;
+
+  return (
+    <section>
+      <h3>
+        <Sparkles /> {t("meerCAD Pro")}
+      </h3>
+      <p className="muted">
+        {unlocked
+          ? t("meerCAD Pro is on: as many designs as you like.")
+          : t("Free: {own} of {n} own designs made. Examples and the fit test do not count.", {
+              own: Math.min(own ?? 0, FREE_DESIGNS),
+              n: FREE_DESIGNS,
+            })}
+      </p>
+      <div className="pro-actions">
+        {unlocked ? (
+          <button className="btn" onClick={() => void manageSubscription()}>
+            {t("Manage subscription")}
+          </button>
+        ) : (
+          <button className="btn primary" onClick={() => openPro("settings")}>
+            {t("Get meerCAD Pro or restore it")}
+          </button>
+        )}
+      </div>
+    </section>
   );
 }
 

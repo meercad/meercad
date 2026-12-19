@@ -782,9 +782,8 @@ export async function importFile(
     }
 
     await flushSave();
-    await newProject(read.doc, read.name ?? base);
 
-    return true;
+    return newProject(read.doc, read.name ?? base);
   }
 
   if (!["step", "stp", "stl", "3mf", "obj", "dxf", "svg"].includes(ext)) {
@@ -832,8 +831,11 @@ export async function importFile(
     reading.done();
   }
 
-  if (useApp.getState().screen !== "editor" || !useApp.getState().project) {
-    await newProject(emptyDocument(), base);
+  if (
+    (useApp.getState().screen !== "editor" || !useApp.getState().project) &&
+    !(await newProject(emptyDocument(), base))
+  ) {
+    return false;
   }
 
   // A scan's picture goes onto its mesh (one mesh per file, so it is the first import).

@@ -204,6 +204,23 @@ interface DesktopApi {
   on(channel: "release-project", fn: (arg: { callId: number }) => void): () => void;
   on(channel: "photos-progress", fn: (arg: { progress: number; step: string }) => void): () => void;
   on(channel: "ui-scale", fn: (arg: UiScale) => void): () => void;
+  on(channel: "store", fn: (arg: { active: string[] }) => void): () => void;
+  /** meerCAD Pro in the Mac App Store build (StoreKit 2); every answer is null in the other builds. */
+  store?: {
+    products(): Promise<{
+      products: {
+        id: string;
+        name: string;
+        price: string;
+        kind: "subscription" | "lifetime";
+        trialDays?: number;
+      }[];
+    } | null>;
+    entitlements(): Promise<{ active: string[] } | null>;
+    purchase(id: string): Promise<{ result: "purchased" | "cancelled" | "pending"; active: string[] } | null>;
+    restore(): Promise<{ active: string[] } | null>;
+    manage(): Promise<void>;
+  };
 }
 
 /** The desktop app's interface size (1 = 100 %), set in the main process. */

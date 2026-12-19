@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const plugin = { capabilities: vi.fn(), scanRoom: vi.fn(), scanArea: vi.fn() };
 const readFile = vi.fn();
 const toast = vi.fn();
-const newProject = vi.fn(async (_doc: unknown, _name: string) => undefined);
+const newProject = vi.fn(async (_doc: unknown, _name: string) => true);
 const addTerrain = vi.fn();
 const names: string[] = [];
 
@@ -116,6 +116,15 @@ describe("scanning a room", () => {
     expect(toast).toHaveBeenLastCalledWith(
       "4 walls, 3 doors and windows, 3 pieces of furniture. Every wall is a part you can push, move or cut.",
     );
+  });
+  it("stops when the free designs are used up (the offer for Pro opens instead)", async () => {
+    const { scanRoom } = await load({ room: true, area: true });
+
+    plugin.scanRoom.mockResolvedValue(room(4));
+    newProject.mockResolvedValueOnce(false);
+    await scanRoom();
+
+    expect(toast).not.toHaveBeenCalled();
   });
 });
 

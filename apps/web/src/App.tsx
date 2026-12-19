@@ -61,6 +61,7 @@ import { CommandPalette } from "./components/CommandPalette";
 import { DebugHud, debugHud } from "./components/DebugHud";
 import { deleteModelSelection } from "./lib/deletion";
 import { AboutDialog } from "./components/AboutDialog";
+import { ProDialog } from "./components/ProDialog";
 import { DrawingDialog } from "./components/DrawingDialog";
 import { VersionsDialog } from "./components/VersionsDialog";
 import { openShare, ShareDialog } from "./components/ShareDialog";
@@ -516,6 +517,7 @@ export function App() {
       <Tasks />
       <Toasts />
       <Settings onShortcuts={() => setHelp(true)} />
+      <ProDialog />
       <AboutDialog />
       <DrawingDialog />
       <VersionsDialog />

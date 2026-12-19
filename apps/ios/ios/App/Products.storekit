@@ -1,0 +1,119 @@
+{
+  "identifier" : "9C4E1A57",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "89.0",
+      "familyShareable" : false,
+      "internalID" : "6A000003",
+      "localizations" : [
+        {
+          "description" : "meerCAD Pro for good: as many designs as you like.",
+          "displayName" : "meerCAD Pro Lifetime",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "meerCAD Pro für immer: so viele Designs, wie du willst.",
+          "displayName" : "meerCAD Pro Lifetime",
+          "locale" : "de"
+        }
+      ],
+      "productID" : "app.meercad.pro.lifetime",
+      "referenceName" : "Pro Lifetime",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_applicationInternalID" : "",
+    "_developerTeamID" : "",
+    "_failTransactionsEnabled" : false,
+    "_locale" : "de_DE",
+    "_storefront" : "DEU",
+    "_storeKitErrors" : [
+
+    ]
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "6A000010",
+      "localizations" : [
+
+      ],
+      "name" : "meerCAD Pro",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "4.9",
+          "familyShareable" : false,
+          "groupNumber" : 2,
+          "internalID" : "6A000001",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "As many designs as you like, renewed every month.",
+              "displayName" : "meerCAD Pro monthly",
+              "locale" : "en_US"
+            },
+            {
+              "description" : "So viele Designs, wie du willst, monatlich verlängert.",
+              "displayName" : "meerCAD Pro monatlich",
+              "locale" : "de"
+            }
+          ],
+          "productID" : "app.meercad.pro.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Pro monthly",
+          "subscriptionGroupID" : "6A000010",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : [
+
+          ]
+        },
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "39.0",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "6A000002",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "As many designs as you like, renewed every year.",
+              "displayName" : "meerCAD Pro yearly",
+              "locale" : "en_US"
+            },
+            {
+              "description" : "So viele Designs, wie du willst, jährlich verlängert.",
+              "displayName" : "meerCAD Pro jährlich",
+              "locale" : "de"
+            }
+          ],
+          "productID" : "app.meercad.pro.yearly",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "Pro yearly",
+          "subscriptionGroupID" : "6A000010",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : [
+
+          ]
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 4,
+    "minor" : 0
+  }
+}

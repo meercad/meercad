@@ -64,7 +64,8 @@ export async function scanRoom(): Promise<void> {
     window: t("Window"),
     opening: t("Opening"),
   });
-  await newProject(doc, t("Room {when}", { when: stamp() }));
+  if (!(await newProject(doc, t("Room {when}", { when: stamp() })))) return;
+
   toast(
     t(
       "{walls} walls, {openings} doors and windows, {objects} pieces of furniture. Every wall is a part you can push, move or cut.",

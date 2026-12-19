@@ -8,6 +8,7 @@ import dialogs from "./dialogs";
 import materials from "./materials";
 import motion from "./motion";
 import printability from "./printability";
+import pro from "./pro";
 import section from "./section";
 import sketch from "./sketch";
 import storage from "./storage";
@@ -25,6 +26,7 @@ export const DE_PARTS: Readonly<Record<string, Readonly<Record<string, string>>>
   materials,
   motion,
   printability,
+  pro,
   section,
   sketch,
   storage,

@@ -6017,3 +6017,73 @@ html.in-assistant-tab .ai-activity {
 .in-scene {
   opacity: 0;
 }
+
+/* meerCAD Pro: the offer (ProDialog) */
+.modal.settings.pro {
+  max-width: 520px;
+}
+.pro .settings-head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.pro-points {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.pro-points li {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.pro-points svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+}
+.pro-plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+}
+.pro-plan {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--panel-2);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.pro-plan:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.pro-plan.best {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.pro-plan .price {
+  font-size: 1.25em;
+  font-weight: 600;
+}
+.pro-plan .trial {
+  color: var(--accent);
+  font-size: 0.85em;
+}
+.pro-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pro-fine {
+  font-size: 0.8em;
+}

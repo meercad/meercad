@@ -55,6 +55,8 @@ import {
 import { filamentsOf, openInSlicer, sketchCurves, usdzFile } from "../components/io";
 import * as tools from "./mcpTools";
 import { requireTerms } from "./termsStore";
+import { mayCreateDesign, openPro } from "./pro";
+import { FREE_DESIGNS } from "./proLimit";
 import { clientLabel } from "./mcpClient";
 import { asTestProjects, assistantWindow, desktop, isTestProject, type AssistantTab } from "./persistence";
 import {
@@ -1159,6 +1161,14 @@ async function handle(req: BridgeRequest): Promise<unknown> {
       return openSummary(await rebuildNow());
     case "new_project":
       return created(p, async () => {
+        if (!(await mayCreateDesign())) {
+          openPro("limit");
+
+          throw new Error(
+            `The ${FREE_DESIGNS} free designs are used up: the user needs meerCAD Pro for more (the app shows the offer now). Work on an existing project instead, or open an example.`,
+          );
+        }
+
         await newProject(
           emptyDocument(),
           typeof p["name"] === "string" && p["name"] ? p["name"] : "Untitled part",

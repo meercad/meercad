@@ -156,6 +156,49 @@ async function findICloud(): Promise<void> {
   }
 }
 
+/**
+ * meerCAD Pro through the App Store (native/store: StoreKit 2, shared with the iPhone and iPad app). Only
+ * the App Store build sells it; elsewhere every answer is null and the web app has no limit to lift.
+ */
+interface StoreModule {
+  call(method: string, arg?: string): Promise<string>;
+  listen(fn: (json: string) => void): void;
+}
+
+let storeModule: StoreModule | null = null;
+
+function store(): StoreModule | null {
+  if (!MAS || storeModule) return storeModule;
+
+  try {
+    const helper = join(__dirname, "native", "store.node").replace(
+      `app.asar${sep}`,
+      `app.asar.unpacked${sep}`,
+    );
+    const mod = { exports: {} as StoreModule };
+    process.dlopen(mod, helper);
+    storeModule = mod.exports;
+    // Renewals, refunds and purchases on another device arrive on their own: every window hears of them.
+    mod.exports.listen((json) => sendToAll("store", () => JSON.parse(json)));
+  } catch {
+    storeModule = null;
+  }
+
+  return storeModule;
+}
+
+ipcMain.handle("store:call", async (_event, method: unknown, arg?: unknown) => {
+  const s = store();
+  if (!s || typeof method !== "string") return null;
+
+  return JSON.parse(await s.call(method, typeof arg === "string" ? arg : undefined)) as unknown;
+});
+
+// The App Store's page of the user's subscriptions (change the plan, cancel).
+ipcMain.handle("store:manage", () =>
+  shell.openExternal("macappstores://apps.apple.com/account/subscriptions"),
+);
+
 /** App-level settings that must live outside the projects folder (it is one of them). */
 interface Settings {
   projectsDir?: string;
@@ -1784,6 +1827,9 @@ if (!app.requestSingleInstanceLock()) {
     void clearOldSends(app.getPath("temp"));
     // Reopen access to a folder picked in an earlier session (held for the app's lifetime).
     if (MAS && settings.projectsBookmark) app.startAccessingSecurityScopedResource(settings.projectsBookmark);
+
+    // App Store purchases that waited for the app (renewals, Ask to Buy) are finished early.
+    store();
 
     // Otherwise it starts on the same projects folder as an installed sibling.
     if (SIDE_BY_SIDE && !settings.projectsDir) {
