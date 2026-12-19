@@ -42,24 +42,24 @@ afterEach(() => vi.unstubAllEnvs());
 describe("beta switches", () => {
   it("are off and unavailable at first, and a switch counts only in a test build", async () => {
     const beta = await fresh();
-    expect(beta.hasBeta("topology")).toBe(false);
-    beta.setBeta("topology", true);
-    expect(beta.hasBeta("topology")).toBe(false);
+    expect(beta.hasBeta("demo")).toBe(false);
+    beta.setBeta("demo", true);
+    expect(beta.hasBeta("demo")).toBe(false);
     beta.useBeta.setState({ available: true });
-    expect(beta.hasBeta("topology")).toBe(true);
+    expect(beta.hasBeta("demo")).toBe(true);
 
-    const hook = renderHook(() => beta.useHasBeta("topology"));
+    const hook = renderHook(() => beta.useHasBeta("demo"));
     expect(hook.result.current).toBe(true);
-    act(() => beta.setBeta("topology", false));
+    act(() => beta.setBeta("demo", false));
     expect(hook.result.current).toBe(false);
-    expect(beta.hasBeta("topology")).toBe(false);
+    expect(beta.hasBeta("demo")).toBe(false);
     expect(JSON.parse(localStorage.getItem("meercad.beta")!)).toEqual({});
   });
 
-  it("stay on after a restart, ignore unknown or broken entries", async () => {
-    localStorage.setItem("meercad.beta", JSON.stringify({ topology: true, gone: true }));
-    expect((await fresh()).useBeta.getState().on).toEqual({ topology: true });
-    localStorage.setItem("meercad.beta", JSON.stringify({ topology: "yes" }));
+  it("stay on after a restart, ignore broken entries", async () => {
+    localStorage.setItem("meercad.beta", JSON.stringify({ demo: true, gone: "yes" }));
+    expect((await fresh()).useBeta.getState().on).toEqual({ demo: true });
+    localStorage.setItem("meercad.beta", JSON.stringify({ demo: "yes" }));
     expect((await fresh()).useBeta.getState().on).toEqual({});
     localStorage.setItem("meercad.beta", "{");
     expect((await fresh()).useBeta.getState().on).toEqual({});
@@ -70,8 +70,8 @@ describe("beta switches", () => {
     const spy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("full");
     });
-    beta.setBeta("topology", true);
-    expect(beta.useBeta.getState().on).toEqual({ topology: true });
+    beta.setBeta("demo", true);
+    expect(beta.useBeta.getState().on).toEqual({ demo: true });
     spy.mockRestore();
   });
 });

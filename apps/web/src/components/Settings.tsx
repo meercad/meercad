@@ -477,7 +477,7 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
 function BetaSection() {
   const { available, on } = useBeta();
 
-  if (!available) return null;
+  if (!available || !BETA_FEATURES.length) return null;
 
   return (
     <section>

@@ -7,9 +7,7 @@ import type { RebuildOutput } from "@meercad/kernel/client";
 import type { MeercadDocument } from "@meercad/schema";
 import { THREE, Viewport, type SceneData } from "@meercad/viewport";
 import { useEffect, useMemo, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
-import { hasBeta, useBeta } from "../../lib/beta";
 import { useDeviation } from "../../lib/deviation";
-import { useStrength } from "../../lib/strength";
 import { dragStep, gridLevels } from "../../lib/grid";
 import { t } from "../../lib/i18n";
 import { navigationFor, usePrefs } from "../../lib/keymap";
@@ -59,10 +57,6 @@ export function useCreateViewport(
 ): void {
   useEffect(() => {
     const viewport = new Viewport(host.current!);
-    // With the topology beta on, imported meshes (its suggestions too) are shaded smooth.
-    viewport.smoothMeshes = hasBeta("topology");
-
-    const offBeta = useBeta.subscribe(() => (viewport.smoothMeshes = hasBeta("topology")));
     // Named for screen readers (and the touch tests, which aim gestures with several fingers at it).
     viewport.renderer.domElement.setAttribute("role", "img");
     viewport.renderer.domElement.setAttribute("aria-label", t("3D view"));
@@ -92,7 +86,6 @@ export function useCreateViewport(
     const offPrefs = usePrefs.subscribe(applyNav);
 
     return () => {
-      offBeta();
       offPrefs();
       setViewport(null);
       viewport.dispose();
@@ -100,15 +93,14 @@ export function useCreateViewport(
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-/** The strength, printability, wall thickness or deviation map on the part, in that order of precedence. */
+/** The printability, wall thickness or deviation map on the part, in that order of precedence. */
 export function useAnalysisMaps(viewport: View): void {
   const heat = useDeviation((s) => s.maps);
   const wall = useThickness((s) => s.maps);
   const print = usePrintCheck((s) => s.maps);
-  const strength = useStrength((s) => s.maps);
   useEffect(
-    () => viewport?.setBodyHeat(strength.size ? strength : print.size ? print : wall.size ? wall : heat),
-    [viewport, heat, wall, print, strength],
+    () => viewport?.setBodyHeat(print.size ? print : wall.size ? wall : heat),
+    [viewport, heat, wall, print],
   );
 }
 

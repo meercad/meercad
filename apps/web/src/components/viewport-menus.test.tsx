@@ -14,7 +14,6 @@ import { testCall } from "../lib/mcpBridge";
 import { apply, cancelDialog, closeSketch, currentDoc, getViewport, rebuildNow, useApp } from "../store";
 import { usePrintCheck } from "../lib/printability";
 import { useBeta } from "../lib/beta";
-import { closeStrength, useStrength } from "../lib/strength";
 import { pickMenu, rebuilt, renderUi, withScreen } from "../../test/ui";
 import { ViewportView } from "./ViewportView";
 
@@ -146,20 +145,14 @@ describe("more right-click menus", () => {
     await act(async () => cancelDialog());
   });
 
-  it("offers strength and topology on a face only with the beta function switched on", async () => {
+  it("offers no strength or topology on a face, even with an old beta switch still on", async () => {
     const entries = () => screen.getAllByRole("menuitem").map((element) => element.textContent ?? "");
-
-    await clickAt([20, 10, 10], 2);
-    expect(entries().some((text) => text.startsWith("Wall thickness"))).toBe(true);
-    expect(entries().some((text) => text.startsWith("Strength"))).toBe(false);
-    await act(async () => void fireEvent.keyDown(window, { key: "Escape" }));
 
     useBeta.setState({ available: true, on: { topology: true } });
     await clickAt([20, 10, 10], 2);
-    await pickMenu("Strength and topology (beta)");
-    expect(useStrength.getState().body).toBe("ex1");
-    expect(document.querySelector(".strength-card")).not.toBeNull();
-    await act(async () => closeStrength());
+    expect(entries().some((text) => text.startsWith("Wall thickness"))).toBe(true);
+    expect(entries().some((text) => /Strength|Topology/.test(text))).toBe(false);
+    await act(async () => void fireEvent.keyDown(window, { key: "Escape" }));
     useBeta.setState({ available: false, on: {} });
   });
 

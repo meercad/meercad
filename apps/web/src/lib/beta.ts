@@ -9,7 +9,8 @@ import { registerPlugin } from "@capacitor/core";
 import { desktop } from "./persistence";
 import { nativeApp } from "./native";
 
-export type BetaId = "topology";
+/** No beta function at the moment (topology optimisation left the app for the App Store start). */
+export type BetaId = string;
 
 export interface BetaFeature {
   id: BetaId;
@@ -18,14 +19,7 @@ export interface BetaFeature {
   about: string;
 }
 
-export const BETA_FEATURES: BetaFeature[] = [
-  {
-    id: "topology",
-    name: "Topology optimisation",
-    about:
-      "Generates a lighter part that keeps material only along the load paths. A suggestion, not a verified part.",
-  },
-];
+export const BETA_FEATURES: BetaFeature[] = [];
 
 const STORAGE_KEY = "meercad.beta";
 
@@ -40,7 +34,11 @@ function loadOn(): BetaState["on"] {
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") as Record<string, unknown>;
 
-    return Object.fromEntries(BETA_FEATURES.filter((f) => raw[f.id] === true).map((f) => [f.id, true]));
+    return Object.fromEntries(
+      Object.keys(raw)
+        .filter((id) => raw[id] === true)
+        .map((id) => [id, true]),
+    );
   } catch {
     return {};
   }
