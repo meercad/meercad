@@ -20,7 +20,7 @@ import {
   undo,
   useApp,
 } from "../store";
-import { exportMesh, exportRobot, exportStep, importFile, saveFile, sendToSlicer, viewInAr } from "./io";
+import { exportMesh, exportStep, importFile, saveFile, sendToSlicer, viewInAr } from "./io";
 import { useSlicers } from "../lib/slicers";
 import { nativeApp } from "../lib/native";
 import { openDrawing } from "./DrawingDialog";
@@ -31,7 +31,6 @@ import { Kbd } from "./Kbd";
 import { CONTROL_SCHEMES, keyFor, setPrefs, usePrefs, type Action } from "../lib/keymap";
 import { selectAll } from "../lib/clipboard";
 import { deleteModelSelection } from "../lib/deletion";
-import { toggleJoints } from "../lib/mechanism";
 import { toggleTheme } from "./TopBar";
 import { desktop } from "../lib/persistence";
 import { t } from "../lib/i18n";
@@ -186,7 +185,6 @@ export function CommandPalette({
         });
       }
 
-      list.push({ group: G.modeling, label: t("Joints"), ...kbd("joints"), run: toggleJoints });
       list.push(
         { group: G.edit, label: t("Select all parts"), ...kbd("select_all"), run: selectAll },
         {
@@ -236,15 +234,6 @@ export function CommandPalette({
           run: () => void sendToSlicer(sl.id),
         })),
         { group: G.file, label: t("Export OBJ"), run: () => void exportMesh("obj") },
-        ...((useApp.getState().doc.mechanism?.joints.length ?? 0) > 0
-          ? [
-              {
-                group: G.file,
-                label: t("Export robot (MJCF/URDF for simulation)"),
-                run: () => void exportRobot(),
-              },
-            ]
-          : []),
         { group: G.file, label: t("Export STEP"), run: () => void exportStep() },
         {
           group: G.file,

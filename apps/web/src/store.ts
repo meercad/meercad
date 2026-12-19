@@ -8,7 +8,7 @@ import {
   type RebuildOutput,
   type RebuildProgress,
 } from "@meercad/kernel/client";
-import { DocumentStore, OpError, withMotion } from "@meercad/model";
+import { DocumentStore, OpError } from "@meercad/model";
 import {
   emptyDocument,
   withoutRemovedFeatures,
@@ -962,15 +962,14 @@ export function commitDialog(): boolean {
 
   let ok: boolean;
 
-  // A rail with its carriage or a lead screw with its nut gets the joints that make them move.
   if (dialog.isNew) {
-    ok = apply(...withMotion([{ type: "add_features", features: [dialog.feature] }], docStore.doc));
+    ok = apply({ type: "add_features", features: [dialog.feature] });
   } else {
     // Keys the draft dropped must be deleted (null) rather than merged back from the original.
     const original = docStore.doc.features.find((feature) => feature.id === dialog.feature.id) ?? {};
     const patch: Record<string, unknown> = { ...(dialog.feature as unknown as Record<string, unknown>) };
     for (const k of Object.keys(original)) if (!(k in patch)) patch[k] = null;
-    ok = apply(...withMotion([{ type: "edit_feature", id: dialog.feature.id, patch }], docStore.doc));
+    ok = apply({ type: "edit_feature", id: dialog.feature.id, patch });
   }
 
   if (ok) {

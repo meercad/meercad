@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { RebuildReport } from "@meercad/kernel";
-import { validateDocument, type StandardPartFeature } from "@meercad/schema";
-import { applyOp, withMotion } from "@meercad/model";
+import { validateDocument, type MeercadDocument, type StandardPartFeature } from "@meercad/schema";
+import { applyOp } from "@meercad/model";
 import { doc, newSession } from "./helpers.js";
 
 const ok = (r: RebuildReport) =>
@@ -102,71 +102,39 @@ describe("linear motion parts", () => {
   });
 });
 
-describe("moving parts get their joints", () => {
-  const motionDoc = (p: Partial<StandardPartFeature>) => {
-    const f = part(p);
-    const base = doc([]);
-
-    return withMotion([{ type: "add_features", features: [f] }], base).reduce(
-      (d, op) => applyOp(d, op),
-      base,
-    );
-  };
-
-  it("slides a rail's carriage along the rail, as far as the rail goes", async () => {
-    const d = motionDoc({ kind: "rail", size: "MGN12", length: 200, withMoving: true });
-    expect(validateDocument(d).ok).toBe(true);
-    expect(d.mechanism?.joints).toEqual([
-      expect.objectContaining({
-        id: "j_np1_carriage",
-        type: "slider",
-        a: "np1_carriage",
-        b: "np1",
-        limits: [0, 165.3],
-      }),
-    ]);
-
-    const { report } = (await newSession()).rebuild(d, { mesh: false });
-    ok(report);
-
-    const j = report.joints.find((x) => x.id === "j_np1_carriage")!;
-    expect(j.error).toBeUndefined();
-    // Along the rail (x), not across it.
-    expect(Math.abs(j.axis![0])).toBeCloseTo(1, 6);
-  });
-
-  it("turns a lead screw and couples its nut by the lead", async () => {
-    const d = {
-      ...motionDoc({ kind: "lead_screw", size: "Tr8x2", length: "spindle", withMoving: true }),
-      params: { spindle: "300 mm" },
+describe("joints kept from older files", () => {
+  it("still validate and build: a lead screw turned by a joint and its nut coupled by the lead", async () => {
+    const d: MeercadDocument = {
+      ...doc([part({ kind: "lead_screw", size: "Tr8x2", length: 300, withMoving: true })]),
+      mechanism: {
+        joints: [
+          { id: "j_np1", type: "revolute", a: "np1", b: "ground", anchor: { axisOf: { face: "np1.rod" } } },
+          {
+            id: "j_np1_nut",
+            type: "slider",
+            a: "np1_nut",
+            b: "ground",
+            anchor: { axisOf: { face: "np1.rod" } },
+            limits: [0, 285],
+          },
+        ],
+        couplings: [{ id: "c_np1_nut", driver: "j_np1", driven: "j_np1_nut", ratio: 2 / 360 }],
+      },
     };
     expect(validateDocument(d).ok).toBe(true);
-    expect(d.mechanism?.joints.map((j) => [j.id, j.type, j.a])).toEqual([
-      ["j_np1", "revolute", "np1"],
-      ["j_np1_nut", "slider", "np1_nut"],
-    ]);
-    expect(d.mechanism?.joints[1]!.limits).toEqual([0, "(spindle) - 15 mm"]);
-    // 2 mm per turn.
-    expect(d.mechanism?.couplings).toEqual([
-      expect.objectContaining({ driver: "j_np1", driven: "j_np1_nut", ratio: 2 / 360 }),
-    ]);
 
     const { report } = (await newSession()).rebuild(d, { mesh: false });
     ok(report);
 
-    for (const j of report.joints) {
-      expect(j.error, j.id).toBeUndefined();
-      expect(Math.abs(j.axis![2])).toBeCloseTo(1, 6);
-    }
+    for (const j of report.joints) expect(j.error, j.id).toBeUndefined();
   });
 
-  it("takes the joints away again when the moving part is switched off", () => {
-    const d = motionDoc({ kind: "lead_screw", size: "Tr8x8", withMoving: true });
-    const off = withMotion([{ type: "edit_feature", id: "np1", patch: { withMoving: null } }], d).reduce(
-      (x, op) => applyOp(x, op),
-      d,
-    );
-    expect(off.mechanism?.joints ?? []).toEqual([]);
-    expect(off.mechanism?.couplings ?? []).toEqual([]);
+  it("are no longer made for a rail's carriage or a lead screw's nut", () => {
+    const base = doc([]);
+    const d = applyOp(base, {
+      type: "add_features",
+      features: [part({ kind: "rail", size: "MGN12", length: 200, withMoving: true })],
+    });
+    expect(d.mechanism?.joints ?? []).toEqual([]);
   });
 });

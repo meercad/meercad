@@ -423,7 +423,6 @@ const selector = z.record(z.string(), z.unknown());
  * object,boolean"), and they then refuse the whole tool.
  */
 const vec3 = z.array(z.number()).length(3);
-const vec2 = z.array(z.number()).length(2);
 
 const view = z.enum(["iso", "front", "back", "left", "right", "top", "bottom"]);
 const shot = {
@@ -452,9 +451,7 @@ const shot = {
   frame: z
     .object({ min: vec3, max: vec3 })
     .optional()
-    .describe(
-      "Fixed region to frame (mm), instead of fitting the parts as they are posed: pictures of a series line up",
-    ),
+    .describe("Fixed region to frame (mm), instead of fitting the parts: pictures of a series line up"),
 };
 
 const lookShape = z
@@ -519,7 +516,7 @@ server.registerTool(
   {
     title: "Modelling guide",
     description:
-      'How meerCAD documents, sketches, features, face tags and selectors work. Read before editing. Without `schema` it returns the guide and the names of all ops; `schema: [names]` returns the exact JSON Schema of those ops and features (e.g. ["extrude", "set_motion"]), `schema: ["all"]` all of them (long).',
+      'How meerCAD documents, sketches, features, face tags and selectors work. Read before editing. Without `schema` it returns the guide and the names of all ops; `schema: [names]` returns the exact JSON Schema of those ops and features (e.g. ["extrude", "set_material"]), `schema: ["all"]` all of them (long).',
     inputSchema: {
       schema: z
         .array(z.string())
@@ -542,7 +539,7 @@ server.registerTool(
   {
     title: "Current model",
     description:
-      'The open project: document (params + features), rebuild status per feature, bodies with volume and bounding box, sketch degrees of freedom. Embedded files (imported meshes, pictures, terrains) are left out as "…elided:<n> chars…"; ops may send such a placeholder back unchanged to keep the value. full: true returns them whole.',
+      'The open project: document (params + features), rebuild status per feature, bodies with volume and bounding box, sketch degrees of freedom. Embedded files (imported meshes, pictures, scans) are left out as "…elided:<n> chars…"; ops may send such a placeholder back unchanged to keep the value. full: true returns them whole.',
     inputSchema: { full: z.boolean().optional() },
     annotations: { readOnlyHint: true },
   },
@@ -566,7 +563,7 @@ server.registerTool(
   {
     title: "Change the model",
     description:
-      "Applies Operations-API ops atomically as one undo step and returns the rebuild result; rejected ops leave the model unchanged. Ops: add_features, edit_feature, delete_feature, move_feature, set_param, rename_param, set_rollback; parts: set_material, set_part_color, set_see_through (amount: how much shows through, above 0 to 1), set_part_list (folders, order), set_units, set_fit (the design's fit: gap per side for printed fits, usable as `fit` in every expression); joints: set_joint, delete_joint, set_coupling, delete_coupling, set_motion, delete_motion (moves of several joints over time); reference models (terrains, scans): set_reference, delete_reference; variants: set_variant, delete_variant, use_variant; versions: save_version, restore_version, rename_version, delete_version (save_version may give `path`, a .meercad file such as a version saved with export, to bring that file's design in as a version; the design stays as it is); replace (whole document; saved versions are kept). The changes apply at once (no confirmation step), undo reverts them. An import feature may give `path` (a file on this computer) instead of base64 `data`, a reference may give `path` (a .glb) instead of `data`; replace may give `path` (a .meercad file) instead of `doc`, add_features may give `path` (a .meercad file, or a .json file with a list of features) instead of `features` to add that file's features (`ids`: only these, in the file's order). The result is brief: steps that are not ok, new or changed bodies, the sketches of the edited steps, the joints and params set; detail \"full\" lists everything. Put everything you already know into one call (a whole part: its sketches, features and joints): each call costs a round trip. `look` returns a picture of the result with the answer (instead of a render_view call after it).",
+      "Applies Operations-API ops atomically as one undo step and returns the rebuild result; rejected ops leave the model unchanged. Ops: add_features, edit_feature, delete_feature, move_feature, set_param, rename_param, set_rollback; parts: set_material, set_part_color, set_see_through (amount: how much shows through, above 0 to 1), set_part_list (folders, order), set_units, set_fit (the design's fit: gap per side for printed fits, usable as `fit` in every expression); reference models (terrains, scans): set_reference, delete_reference; variants: set_variant, delete_variant, use_variant; versions: save_version, restore_version, rename_version, delete_version (save_version may give `path`, a .meercad file such as a version saved with export, to bring that file's design in as a version; the design stays as it is); replace (whole document; saved versions are kept). The changes apply at once (no confirmation step), undo reverts them. An import feature may give `path` (a file on this computer) instead of base64 `data`, a reference may give `path` (a .glb) instead of `data`; replace may give `path` (a .meercad file) instead of `doc`, add_features may give `path` (a .meercad file, or a .json file with a list of features) instead of `features` to add that file's features (`ids`: only these, in the file's order). The result is brief: steps that are not ok, new or changed bodies, the sketches of the edited steps, the params set; detail \"full\" lists everything. Put everything you already know into one call (a whole part: its sketches, features and joints): each call costs a round trip. `look` returns a picture of the result with the answer (instead of a render_view call after it).",
     inputSchema: { ops: z.array(op).min(1), detail: z.enum(["brief", "full"]).optional(), look },
   },
   guard(async ({ ops, detail, look }) => changed("apply_ops", ops, detail, look)),
@@ -654,7 +651,7 @@ server.registerTool(
   {
     title: "Look at the model",
     description:
-      'Renders the model as a PNG to check the result: from a standard view or any direction, zoomed onto parts (focus, isolate), cut open by a plane (section, cut faces red) and with parts or faces highlighted. Moving parts show in their current pose (set_pose); joint symbols and other editing aids are left out. Does not move the user\'s camera. style "rendered" makes a presentable picture: parts in their materials (set_material) under studio light with a soft shadow on a ground, no edges; with path the PNG is also written to that file (up to 4096 px a side).',
+      'Renders the model as a PNG to check the result: from a standard view or any direction, zoomed onto parts (focus, isolate), cut open by a plane (section, cut faces red) and with parts or faces highlighted. Editing aids are left out. Does not move the user\'s camera. style "rendered" makes a presentable picture: parts in their materials (set_material) under studio light with a soft shadow on a ground, no edges; with path the PNG is also written to that file (up to 4096 px a side).',
     inputSchema: {
       ...shot,
       width: z.number().int().min(64).max(4096).optional(),
@@ -680,64 +677,6 @@ server.registerTool(
         ...(out ? [{ type: "text" as const, text: `wrote ${out}` }] : []),
       ],
     };
-  }),
-);
-
-server.registerTool(
-  "render_motion",
-  {
-    title: "Watch a motion",
-    description:
-      "Moves one joint from `from` to `to` (default: its limits, a full turn, or ±20 mm), or plays a motion (`motion`: several joints over time, see set_motion), and returns the poses as one contact-sheet PNG, each frame labelled with the joint value or the time; frames where parts overlap get a red border naming them (collisions: false skips that check, faster). With `video.path` it also writes an animated GIF there (for people to watch; a motion's GIF runs in its own time). One framing for all frames. Takes the same picture options as render_view. The joints go back where they were.",
-    inputSchema: {
-      joint: z.string().optional(),
-      motion: z.string().optional().describe("A motion's id instead of a joint"),
-      from: z.number().optional(),
-      to: z.number().optional(),
-      frames: z.number().int().min(2).max(16).optional().describe("Frames on the sheet, default 9"),
-      collisions: z.boolean().optional(),
-      ...shot,
-      width: z
-        .number()
-        .int()
-        .min(256)
-        .max(2400)
-        .optional()
-        .describe("Width of the whole sheet, default 1200"),
-      video: z
-        .object({
-          path: z.string(),
-          frames: z.number().int().min(4).max(120).optional(),
-          width: z.number().int().min(64).max(1280).optional(),
-          height: z.number().int().min(64).max(1280).optional(),
-        })
-        .optional(),
-    },
-  },
-  guard(async ({ video, ...a }) => {
-    const r = await call<{ png: string; frames: unknown; gif?: string }>(
-      "render_motion",
-      {
-        ...a,
-        ...(video ? { video: { frames: video.frames, width: video.width, height: video.height } } : {}),
-      },
-      LONG,
-    );
-    const content: ({ type: "image"; data: string; mimeType: string } | { type: "text"; text: string })[] = [
-      { type: "image", data: r.png, mimeType: "image/png" },
-    ];
-    let note = JSON.stringify({ frames: r.frames });
-
-    if (video && r.gif) {
-      const out = resolve(video.path);
-      const data = Buffer.from(r.gif, "base64");
-      await writeFile(out, data);
-      note += `\nwrote a ${data.length} byte GIF to ${out}`;
-    }
-
-    content.push({ type: "text", text: note });
-
-    return { content };
   }),
 );
 
@@ -804,7 +743,7 @@ server.registerTool(
   {
     title: "Export a file",
     description:
-      "Exports the model (stl, 3mf, obj, step, usdz) or a sketch (dxf, svg; needs sketch) to a file path on this computer, as the app's own export does: the parts not hidden (or `parts`), with their names, colours and materials (3mf: plain named parts by default, as the app's setting is off, so slicers import it without asking to map filaments; materials: true adds materials and colours and assigns parts with different materials or colours to different filaments, slots, for multi-material slicers; usdz is for AR Quick Look on iPhone and iPad: real size, standing on its lowest point), moved parts where they are shown (posed: false takes them at rest). obj also takes the visible terrains and scans with their textures: their .mtl and pictures are written next to the .obj. variants: true writes one file per variant into the folder of `path` (named after the project and variant). meercad writes the whole project with its saved versions; with `version` only that saved version, as a project file of its own (a backup kept outside the app; apply_ops save_version with `path` brings it back in as a version, and any meerCAD opens it as a project).",
+      "Exports the model (stl, 3mf, obj, step, usdz) or a sketch (dxf, svg; needs sketch) to a file path on this computer, as the app's own export does: the parts not hidden (or `parts`), with their names, colours and materials (3mf: plain named parts by default, as the app's setting is off, so slicers import it without asking to map filaments; materials: true adds materials and colours and assigns parts with different materials or colours to different filaments, slots, for multi-material slicers; usdz is for AR Quick Look on iPhone and iPad: real size, standing on its lowest point). obj also takes the visible scans with their textures: their .mtl and pictures are written next to the .obj. variants: true writes one file per variant into the folder of `path` (named after the project and variant). meercad writes the whole project with its saved versions; with `version` only that saved version, as a project file of its own (a backup kept outside the app; apply_ops save_version with `path` brings it back in as a version, and any meerCAD opens it as a project).",
     inputSchema: {
       format: z.enum(["stl", "3mf", "obj", "step", "usdz", "dxf", "svg", "meercad"]),
       path: z.string().describe("Absolute or relative output path"),
@@ -850,7 +789,7 @@ server.registerTool(
   {
     title: "Open the model in a slicer",
     description:
-      'Opens the model in a slicer installed on this Mac, ready to slice and print: the parts not hidden (or `parts`) as a 3MF, as the app\'s export makes it (materials as in export), moved parts where they are shown (posed: false takes them at rest). slicer: "bambu" (Bambu Studio) or "prusa" (PrusaSlicer); default the first installed, Bambu Studio before PrusaSlicer. The 3MF goes to a temporary file the app clears away later; use export for a file to keep. Fails when the slicer is not installed (only the Mac app can send).',
+      'Opens the model in a slicer installed on this Mac, ready to slice and print: the parts not hidden (or `parts`) as a 3MF, as the app\'s export makes it (materials as in export). slicer: "bambu" (Bambu Studio) or "prusa" (PrusaSlicer); default the first installed, Bambu Studio before PrusaSlicer. The 3MF goes to a temporary file the app clears away later; use export for a file to keep. Fails when the slicer is not installed (only the Mac app can send).',
     inputSchema: {
       slicer: z.enum(["bambu", "prusa"]).optional(),
       parts: z.array(z.string()).optional().describe("Part ids; default every part not hidden"),
@@ -872,66 +811,6 @@ server.registerTool(
     return text(
       `opened ${r.file} in ${r.slicer}${r.moved ? " (moved parts where they are shown)" : ""}${r.filaments?.length ? `; filaments: ${r.filaments.map((f) => `${f.slot} = ${f.material ?? "any"} ${f.color}`).join(", ")}` : ""}`,
     );
-  }),
-);
-
-server.registerTool(
-  "export_robot",
-  {
-    title: "Export a robot for simulation",
-    description:
-      'Writes the design as a robot for physics simulation and robot learning into the folder `path`: <name>.xml (MJCF for MuJoCo and mjlab), <name>.urdf (ROS, Isaac Sim, PyBullet) and meshes/<part>.stl, in metres, kilograms and radians. Parts held together by fixed joints become one link; each revolute or slider joint becomes a joint with its limits; couplings become MJCF equalities and URDF mimic joints; each link gets mass, centre of gravity and inertia from its parts\' materials. Each part collides as one simple shape (collision: "shapes", default): the box, cylinder or sphere of least volume around it, turned with the part, which Isaac Sim/PhysX and MuJoCo simulate fast and stably (the meshes stay the visuals); collision: "mesh" collides with the triangles instead. Links that hang on nothing get a free joint (floating: false fixes them). `masses` sets real grams per part (bought motors, printed parts with their infill). `actuators` gives drive data per joint id: effort (Nm or N), velocity (rad/s), kp and kv (then the MJCF gets a position actuator, else a torque motor), armature (kg·m²), damping, friction; joints without it stay passive. It takes the parts shown (see set_visibility), `parts` names the parts to take instead, `exclude` leaves more out; joints to a part left out go with it. Returns the links (name, parts, kg, parent, joint) and warnings (loops left out, parts without material, joints without drive data, parts their collision shape fits badly).',
-    inputSchema: {
-      path: z.string().describe("Folder to write into (created if missing)"),
-      name: z.string().optional().describe("Model and file name; default the project's name"),
-      floating: z.boolean().optional(),
-      masses: z.record(z.string(), z.number().positive()).optional().describe("Grams per part id"),
-      actuators: z
-        .record(
-          z.string(),
-          z.object({
-            effort: z.number().positive().optional(),
-            velocity: z.number().positive().optional(),
-            kp: z.number().positive().optional(),
-            kv: z.number().nonnegative().optional(),
-            armature: z.number().nonnegative().optional(),
-            damping: z.number().nonnegative().optional(),
-            friction: z.number().nonnegative().optional(),
-          }),
-        )
-        .optional()
-        .describe("Drive data per joint id"),
-      collision: z
-        .enum(["shapes", "mesh"])
-        .optional()
-        .describe('What links collide with: "shapes" (default, one box/cylinder/sphere per part) or "mesh"'),
-      parts: z.array(z.string()).optional().describe("Only these parts; default the parts shown"),
-      exclude: z.array(z.string()).optional().describe("Parts to leave out"),
-    },
-  },
-  guard(async ({ path, name, floating, masses, actuators, collision, parts, exclude }) => {
-    const dir = resolve(path);
-    const r = await call<
-      ExportedFiles & {
-        links: { name: string; parts: string[]; mass: number; parent: string | null; joint: string | null }[];
-        warnings: string[];
-      }
-    >("export_robot", { name, floating, masses, actuators, collision, parts, exclude, stage: true });
-    const written: string[] = [];
-    await eachFile(r, async (file, data) => {
-      const target = join(dir, file);
-      await writeFile(target, data);
-      if (!file.startsWith("meshes/")) written.push(target);
-    });
-
-    const meshes = namesOf(r).filter((f) => f.startsWith("meshes/")).length;
-
-    return text({
-      wrote: written,
-      meshes: `${meshes} STL files in ${join(dir, "meshes")}`,
-      links: r.links,
-      warnings: r.warnings,
-    });
   }),
 );
 
@@ -991,75 +870,6 @@ server.registerTool(
 );
 
 server.registerTool(
-  "set_pose",
-  {
-    title: "Move a mechanism",
-    description:
-      "Sets joint values (degrees for revolute joints, mm for sliders; driven joints move their drivers, linkages follow) and shows the pose in the app. Returns the value of every joint that can move (fixed joints are only counted, in fixedLeftOut) and whether all were reached; a joint a limit or dead point stopped short is named in problems with where it stopped.",
-    inputSchema: { values: z.record(z.string(), z.number()).describe("joint id → value") },
-  },
-  guard(async ({ values }) => text(await call("set_pose", { values }, LONG))),
-);
-
-server.registerTool(
-  "check_clearance",
-  {
-    title: "Check clearance",
-    description:
-      "In the pose shown now: the gap between every moving part and the parts near it (mm), and the overlapping volume where they collide (mm³), with the wanted print-in-place gap (mechanism.clearance; default the design's fit, at least 0.3 mm). Parts held together by fixed joints never move against each other and are left out (check_interference finds overlaps at rest).",
-    annotations: { readOnlyHint: true },
-  },
-  guard(async () => text(await call("check_clearance", {}, LONG))),
-);
-
-server.registerTool(
-  "check_motion",
-  {
-    title: "Check a motion",
-    description:
-      "Moves one joint from `from` to `to` in `steps` (default 12), or runs a motion (`motion`, steps = frames over one run, default 24), and checks the gaps at each pose: for a joint the first value where parts touch (faces against each other: fused when printed in place) or overlap (collide), for a motion every pose where parts collide and every joint a limit held short. Parts held together by fixed joints are left out (they never move against each other; check_interference finds overlaps at rest); parts meeting at the joint they turn on only count when they overlap. Also the smallest gap per pair of parts and where. The joints go back where they were afterwards.\n\nFor big designs (hundreds of parts) sweep instead: `joints` takes one to three joints at once, each {joint, from?, to?, steps?} (default its limits; with several joints every combination of their steps, at most 600 poses). `parts` are checked against `against` (default: the parts the joints move against all others); fasteners (screws, nuts, washers, inserts, also copies) are left out unless fasteners: true; overlaps under touchBelow mm³ (default 0.1: slivers of turned round shapes at hubs) count as touching. Only those parts take part, so it is much faster. The answer is short: per pair of parts the first pose where they collide, the largest overlap (mm³) with its pose and about where, the smallest gap and its pose; collisions largest first, then the closest pairs that do not collide (`most` of each, default 12). Giving parts, against, fasteners, touchBelow or most with a single joint sweeps too. A sweep answers after `seconds` (default 240) with what it has: the poses are visited coarse first (ends, middle, quarters …), and `stopped` then says how many of them were checked.",
-    inputSchema: {
-      joint: z.string().optional(),
-      from: z.number().optional(),
-      to: z.number().optional(),
-      motion: z.string().optional(),
-      steps: z.number().int().min(1).max(240).optional(),
-      joints: z
-        .array(
-          z.object({
-            joint: z.string(),
-            from: z.number().optional(),
-            to: z.number().optional(),
-            steps: z.number().int().min(1).max(120).optional(),
-          }),
-        )
-        .min(1)
-        .max(3)
-        .optional(),
-      parts: z.array(z.string()).optional(),
-      against: z.array(z.string()).optional(),
-      fasteners: z.boolean().optional(),
-      touchBelow: z.number().min(0).optional(),
-      most: z.number().int().min(1).max(200).optional(),
-      seconds: z.number().min(5).max(780).optional(),
-    },
-    annotations: { readOnlyHint: true },
-  },
-  guard(async (a) => text(await call("check_motion", a, LONG))),
-);
-
-server.registerTool(
-  "play_motion",
-  {
-    title: "Play a motion",
-    description:
-      "Plays a motion (several joints over time, see set_motion) in the app so the user can watch it: a loop runs until stopped. motion null stops it.",
-    inputSchema: { motion: z.string().nullable() },
-  },
-  guard(async ({ motion }) => text(await call("play_motion", { motion }))),
-);
-
-server.registerTool(
   "get_version",
   {
     title: "Look at a version",
@@ -1075,7 +885,7 @@ server.registerTool(
   {
     title: "Check for overlaps",
     description:
-      "Every part against every other where they are modelled (no joints needed): pairs that overlap with the shared volume (mm³), and pairs that only touch. In a design of hundreds of parts narrow it: `parts` checks only pairs with one of these parts, `box` only the parts reaching into it. What is not checked after `seconds` (default 120) is counted in `unchecked` instead of waited for.",
+      "Every part against every other where they are modelled: pairs that overlap with the shared volume (mm³), and pairs that only touch. In a design of hundreds of parts narrow it: `parts` checks only pairs with one of these parts, `box` only the parts reaching into it. What is not checked after `seconds` (default 120) is counted in `unchecked` instead of waited for.",
     inputSchema: {
       parts: z.array(z.string()).optional(),
       box: z.object({ min: vec3, max: vec3 }).optional(),
@@ -1173,16 +983,6 @@ server.registerTool(
     annotations: { readOnlyHint: true },
   },
   guard(async (a) => text(await call("measure_scan", a))),
-);
-
-server.registerTool(
-  "joints_from_gears",
-  {
-    title: "Joints for gears",
-    description:
-      "Adds a joint to every gear that has none (turning on its axis, a rack sliding) and couples gears in mesh by their ratio, as one undo step.",
-  },
-  guard(async () => text(await call("joints_from_gears"))),
 );
 
 server.registerTool(
@@ -1313,40 +1113,6 @@ server.registerTool(
     },
   },
   guard(async (a) => text(await call("open_example", a, LONG))),
-);
-
-server.registerTool(
-  "terrain_height",
-  {
-    title: "Ground height",
-    description:
-      "The extent of the shown terrains (models from drone photos, scanned areas) and their ground heights at x/y points in design coordinates (mm); null where there is no terrain.",
-    inputSchema: { points: z.array(vec2).max(500).optional() },
-    annotations: { readOnlyHint: true },
-  },
-  guard(async (a) => text(await call("terrain_height", a))),
-);
-
-server.registerTool(
-  "place_on_terrain",
-  {
-    title: "Stand a part on the terrain",
-    description:
-      "Moves a part so its lowest point sits on the terrain: where it is, or at `at` (x/y, mm), raised by `offset` mm. One undo step (a move step).",
-    inputSchema: { part: z.string(), at: vec2.optional(), offset: z.number().optional() },
-  },
-  guard(async (a) => text(await call("place_on_terrain", a))),
-);
-
-server.registerTool(
-  "photo_terrain",
-  {
-    title: "Terrain from drone photos",
-    description:
-      "Builds a textured terrain model from a folder of overlapping photos on this Mac (Apple photogrammetry; true size and north from their GPS) and adds it to the open design. Takes several minutes; the app shows progress.",
-    inputSchema: { folder: z.string() },
-  },
-  guard(async ({ folder }) => text(await call("photo_terrain", { folder: resolve(folder) }, 3_600_000))),
 );
 
 server.registerTool(

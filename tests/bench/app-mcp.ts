@@ -84,20 +84,6 @@ try {
   await call("render_view", "render_view", { width: 800, height: 600 });
   await call("export 3mf (whole model)", "export", { format: "3mf", stage: true });
   await call("export 3mf again", "export", { format: "3mf", stage: true });
-  await call("check_clearance", "check_clearance");
-
-  const joint = await page.eval<string | null>(
-    `(meercadTest.store.currentDoc().mechanism?.joints ?? []).find((j) => j.type === "revolute" && !j.suppressed)?.id ?? null`,
-  );
-
-  if (joint) {
-    await call(
-      `check_motion ${joint} 0→20, 6 steps`,
-      "check_motion",
-      { joint, from: 0, to: 20, steps: 6 },
-      "(r) => (r.firstContact ? 'contact at ' + r.firstContact.value : 'no contact') + ', ' + r.smallest.length + ' pairs'",
-    );
-  }
 
   const part = await page.eval<string>(`meercadTest.app.getState().output.report.bodies[0].id`);
   await call(

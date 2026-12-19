@@ -13,7 +13,6 @@ import { selectParts } from "../../lib/clipboard";
 import { MultiTouch, Press, type PressResult } from "../../lib/gestures";
 import { rightClick } from "../../lib/keymap";
 import { meshBodyIds } from "../../lib/meshParts";
-import { previewPlace, useTerrainPlace } from "../../lib/terrain";
 import { finishMarking, useTerrainDraw, useTerrainMeasure } from "../../lib/terrainDraw";
 import { commitDialog, editFeature, redo, undo, useApp } from "../../store";
 import { closeMenu } from "../Menu";
@@ -220,16 +219,15 @@ export class ViewPointer {
   }
 
   /**
-   * Setting a part onto the terrain or drawing on it: the ground under the pointer is what counts. True
+   * Drawing on the terrain: the ground under the pointer is what counts. True
    * when that is all the pointer does now.
    */
   private followGround(event: PointerEvent): boolean {
     const ms = useTerrainMeasure.getState();
     const measuring = ms.scale || (useApp.getState().measure.active && ms.points.length === 1);
-    if (!useTerrainPlace.getState().body && !useTerrainDraw.getState().kind && !measuring) return false;
+    if (!useTerrainDraw.getState().kind && !measuring) return false;
 
     const hit = this.viewport.sceneryHit(event.clientX, event.clientY);
-    if (useTerrainPlace.getState().body && hit) previewPlace(hit.point);
     if (useTerrainDraw.getState().kind) useTerrainDraw.setState({ hover: hit?.point ?? null });
     if (measuring) useTerrainMeasure.setState({ hover: hit?.point ?? null });
 

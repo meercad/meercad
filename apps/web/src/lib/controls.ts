@@ -47,7 +47,6 @@ export type ModelAction =
   | "boolean"
   | "plane"
   | "measure"
-  | "joints"
   | "palette"
   | "repeat"
   | "hide"
@@ -126,7 +125,6 @@ const BASE: Keymap = {
   boolean: ["B"],
   plane: ["N"],
   measure: ["Shift+M"],
-  joints: ["J"],
   palette: ["X", "Mod+F"],
   repeat: ["Shift+R"],
   hide: [],
@@ -511,7 +509,6 @@ export const MODEL_ACTIONS: readonly ModelAction[] = [
   "boolean",
   "plane",
   "measure",
-  "joints",
   "palette",
   "repeat",
   "hide",

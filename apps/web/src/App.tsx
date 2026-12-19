@@ -1,5 +1,3 @@
-import { MotionPanel } from "./components/MotionPanel";
-import { toggleJoints, useMotion } from "./lib/mechanism";
 import { useEffect, useState } from "react";
 import { validateDocument } from "@meercad/schema";
 import { copyParts, cutParts, duplicateParts, pasteParts, selectAll } from "./lib/clipboard";
@@ -105,8 +103,6 @@ function runModelAction(action: ModelAction): void {
       return;
     case "measure":
       return useApp.setState({ measure: { active: !state.measure.active, picks: [], result: null } });
-    case "joints":
-      return toggleJoints();
     case "sketch":
       if (hovered && (hovered.kind === "plane" || (hovered.kind === "face" && hovered.normal))) {
         const spec = planeSpecForPick(hovered, state.output?.meshes ?? []);
@@ -152,8 +148,7 @@ export function App() {
   const screen = useApp((state) => state.screen);
   const assistantTab = useApp((state) => state.assistantTab);
   const sideOpen = useApp((state) => state.sideOpen);
-  const motionOpen = useMotion((s) => s.open);
-  const sheet = useApp((state) => !!state.dialog || state.measure.active) || motionOpen;
+  const sheet = useApp((state) => !!state.dialog || state.measure.active);
   const sketching = useApp((state) => !!state.sketchId);
   // Phone: the parts sheet makes way for a sketch or another sheet (a feature's dialog, measuring).
   // In a sketch the bar has no Parts button to close it again, and it covered half the sketch.
@@ -423,9 +418,6 @@ export function App() {
           return useApp.setState({ measure: { active: false, picks: [], result: null } });
         }
 
-        if (useMotion.getState().draft) return useMotion.setState({ draft: null });
-        if (useMotion.getState().open) return toggleJoints();
-
         return useApp.setState({ selection: [], selectedFeature: null });
       }
 
@@ -511,7 +503,6 @@ export function App() {
             <ViewportView />
             <Toolbar />
             <FeatureDialog />
-            <MotionPanel />
           </div>
         </div>
       )}

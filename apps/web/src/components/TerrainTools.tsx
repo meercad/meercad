@@ -4,21 +4,8 @@
  * works on the iPad without a keyboard), and the labels of lines, areas and notes in the view.
  */
 import type { Viewport } from "@meercad/viewport";
-import {
-  ArrowUpToLine,
-  Check,
-  Crop,
-  Eraser,
-  Minus,
-  Pencil,
-  Plus,
-  Puzzle,
-  Trash,
-  Undo2,
-  X,
-} from "lucide-react";
+import { ArrowUpToLine, Check, Crop, Eraser, Pencil, Puzzle, Trash, Undo2, X } from "lucide-react";
 import { useEffect, useReducer, useState } from "react";
-import { setPlaceOffset, useTerrainPlace } from "../lib/terrain";
 import {
   STROKE_WIDTHS,
   cancelMarking,
@@ -36,8 +23,6 @@ import {
   useTerrainMeasure,
   type TerrainLabel,
 } from "../lib/terrainDraw";
-import { partName } from "../lib/features";
-import { useApp } from "../store";
 import { showMenu } from "./Menu";
 import { touchOnly } from "../lib/keyboard";
 import { t } from "../lib/i18n";
@@ -58,9 +43,7 @@ export function cleanUpMenu(ref: string, x: number, y: number): void {
 
 export function TerrainHud() {
   const draw = useTerrainDraw();
-  const place = useTerrainPlace();
   const measure = useTerrainMeasure();
-  const features = useApp((state) => state.doc.features);
   // Keys while drawing (from the control scheme): confirm finishes, cancel cancels, delete takes the last
   // point back.
   useEffect(() => {
@@ -189,49 +172,6 @@ export function TerrainHud() {
               : t("Click one end of a known distance")}
         </span>
         <button className="icon-btn sm" title={t("Cancel")} onClick={clearTerrainMeasure}>
-          <X />
-        </button>
-      </div>
-    );
-  }
-
-  if (place.body) {
-    const step = Math.abs(place.offset) >= 1000 ? 100 : 10;
-
-    return (
-      <div className="terrain-hud">
-        <strong>{t("{part} on the terrain", { part: partName(place.body, features) })}</strong>
-        <span className="muted">{t("Height above the ground")}</span>
-        <button
-          className="icon-btn sm"
-          title={t("Lower")}
-          onClick={() => setPlaceOffset(place.offset - step)}
-        >
-          <Minus />
-        </button>
-        <input
-          className="hud-num"
-          type="number"
-          step={step}
-          value={place.offset}
-          onChange={(event) =>
-            Number.isFinite(event.target.valueAsNumber) && setPlaceOffset(event.target.valueAsNumber)
-          }
-          aria-label={t("Height above the ground")}
-        />
-        <span className="muted">mm</span>
-        <button
-          className="icon-btn sm"
-          title={t("Raise")}
-          onClick={() => setPlaceOffset(place.offset + step)}
-        >
-          <Plus />
-        </button>
-        <button
-          className="icon-btn sm"
-          title={t("Cancel")}
-          onClick={() => useTerrainPlace.setState({ body: null, move: null })}
-        >
           <X />
         </button>
       </div>

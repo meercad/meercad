@@ -10,7 +10,6 @@ import {
   writeSheetSvg,
   writeSvg,
   type Paper,
-  type RobotActuator,
 } from "@meercad/io";
 import type { RebuildOutput } from "@meercad/kernel/client";
 import {
@@ -42,7 +41,6 @@ import {
   massProperties,
   partMaterial,
   versionFile,
-  withMotion,
   documentText,
 } from "@meercad/model";
 import type { ViewName } from "@meercad/kernel/client";
@@ -54,7 +52,7 @@ import {
   type FaceSelector,
   type MeercadDocument,
 } from "@meercad/schema";
-import { filamentsOf, openInSlicer, robotFiles, sketchCurves, usdzFile } from "../components/io";
+import { filamentsOf, openInSlicer, sketchCurves, usdzFile } from "../components/io";
 import * as tools from "./mcpTools";
 import { requireTerms } from "./termsStore";
 import { clientLabel } from "./mcpClient";
@@ -80,18 +78,7 @@ import {
   useApp,
 } from "../store";
 import type { StandardView } from "@meercad/viewport";
-import {
-  checkMotion,
-  checkMotionRun,
-  clearanceNow,
-  motionById,
-  playMotion,
-  setPose,
-  stopPlaying,
-  sweepCheck,
-  type SweepJoint,
-} from "./mechanism";
-import { jointRange, renderMotionGif, renderMotionSheet, renderShot, type Shot } from "./render";
+import { renderShot, type Shot } from "./render";
 import { meshTopology } from "./topology";
 
 type Status = "off" | "connecting" | "connected";
@@ -934,7 +921,17 @@ function modelSummary(out: RebuildOutput) {
   };
 }
 
-/** Picture options from a tool call (render_view, render_motion). */
+/**
+ * Joints, couplings and motions left the app for the App Store start: an assistant may delete the ones
+ * an older design holds, but not make new ones.
+ */
+function noNewMotion(ops: readonly DocOp[]): void {
+  const op = ops.find((o) => o.type === "set_joint" || o.type === "set_coupling" || o.type === "set_motion");
+
+  if (op) throw new Error(`${op.type}: meerCAD has no joints, couplings or motions any more`);
+}
+
+/** Picture options from a tool call (render_view). */
 function shotOf(p: Record<string, unknown>): Shot {
   const planes: Record<string, [number, number, number]> = { XY: [0, 0, 1], XZ: [0, 1, 0], YZ: [1, 0, 0] };
   const sec = p["section"] as
@@ -1086,8 +1083,8 @@ async function handle(req: BridgeRequest): Promise<unknown> {
 
       // Variables an assistant creates are the user's (the dimensions they asked for); helpers it marks auto:
       // true.
-      // Rails with carriages and lead screws with nuts get their joints, as in the app.
-      const ops = withMotion(tools.restoreElided(p["ops"] as DocOp[], currentDoc()), currentDoc());
+      const ops = tools.restoreElided(p["ops"] as DocOp[], currentDoc());
+      noNewMotion(ops);
       // Validate first so a bad op returns a precise error instead of a toast.
       ops.reduce<MeercadDocument>((doc, op) => applyOp(doc, op), currentDoc());
 
@@ -1110,6 +1107,8 @@ async function handle(req: BridgeRequest): Promise<unknown> {
       needProject();
 
       const ops = tools.restoreElided(p["ops"] as DocOp[], currentDoc());
+      noNewMotion(ops);
+
       const doc = ops.reduce<MeercadDocument>((doc, op) => applyOp(doc, op), currentDoc());
       const sandbox = await kernel.sandbox(doc);
       const t = touchedBy(ops);
@@ -1176,47 +1175,6 @@ async function handle(req: BridgeRequest): Promise<unknown> {
       const url = renderShot(shotOf(p));
 
       return { png: url.slice(url.indexOf(",") + 1) };
-    }
-    case "render_motion": {
-      needProject();
-      await rebuildNow();
-
-      const motionId = typeof p["motion"] === "string" ? p["motion"] : undefined;
-
-      if (!motionId && typeof p["joint"] !== "string") {
-        throw new Error("give a joint (one joint's move) or a motion (several joints over time)");
-      }
-
-      const joint = String(p["joint"] ?? "");
-      const [lo, hi] = motionId ? [0, 0] : jointRange(joint);
-      const from = p["from"] === undefined ? lo : Number(p["from"]);
-      const to = p["to"] === undefined ? hi : Number(p["to"]);
-      const sheet = await renderMotionSheet(
-        joint,
-        from,
-        to,
-        p["frames"] === undefined ? 9 : Number(p["frames"]),
-        shotOf(p),
-        p["collisions"] !== false,
-        motionId,
-      );
-      const video = p["video"] as { frames?: number; width?: number; height?: number } | undefined;
-      const gif = video
-        ? await renderMotionGif(
-            joint,
-            from,
-            to,
-            video.frames ?? 36,
-            { ...shotOf(p), width: video.width ?? 480, height: video.height ?? 360 },
-            motionId,
-          )
-        : null;
-
-      return {
-        png: sheet.png.slice(sheet.png.indexOf(",") + 1),
-        frames: sheet.frames,
-        ...(gif ? { gif: toB64(gif) } : {}),
-      };
     }
     case "drawing": {
       needProject();
@@ -1287,25 +1245,6 @@ async function handle(req: BridgeRequest): Promise<unknown> {
       else viewport.setView(p["view"] as "iso");
 
       return "ok";
-    }
-    case "export_robot": {
-      needProject();
-
-      const { files, links, warnings } = await robotFiles({
-        ...(typeof p["name"] === "string" ? { name: p["name"] } : {}),
-        ...(typeof p["floating"] === "boolean" ? { floating: p["floating"] } : {}),
-        ...(p["masses"] && typeof p["masses"] === "object"
-          ? { masses: p["masses"] as Record<string, number> }
-          : {}),
-        ...(p["actuators"] && typeof p["actuators"] === "object"
-          ? { actuators: p["actuators"] as Record<string, RobotActuator> }
-          : {}),
-        ...(p["collision"] === "mesh" || p["collision"] === "shapes" ? { collision: p["collision"] } : {}),
-        ...(Array.isArray(p["parts"]) ? { parts: p["parts"] as string[] } : {}),
-        ...(Array.isArray(p["exclude"]) ? { exclude: p["exclude"] as string[] } : {}),
-      });
-
-      return { ...exportedFiles(files, p), links, warnings };
     }
     case "send_to_slicer": {
       needProject();
@@ -1396,82 +1335,6 @@ async function handle(req: BridgeRequest): Promise<unknown> {
 
       return { materials: documentMaterials(doc).map(describe), parts: doc.partMaterials ?? {} };
     }
-    case "set_pose": {
-      needProject();
-      await rebuildNow();
-
-      return setPose(p["values"] as Record<string, number>);
-    }
-    case "check_clearance": {
-      needProject();
-      await rebuildNow();
-
-      return clearanceNow();
-    }
-    case "check_motion": {
-      needProject();
-      await rebuildNow();
-
-      if (typeof p["motion"] === "string") {
-        return checkMotionRun(p["motion"], p["steps"] === undefined ? undefined : Number(p["steps"]));
-      }
-
-      // The sweep for big designs: several joints, chosen parts, fasteners left out, one line per pair.
-      if (
-        Array.isArray(p["joints"]) ||
-        ["parts", "against", "fasteners", "touchBelow", "most"].some((k) => p[k] !== undefined)
-      ) {
-        const joints = Array.isArray(p["joints"])
-          ? (p["joints"] as SweepJoint[])
-          : typeof p["joint"] === "string"
-            ? [
-                {
-                  joint: p["joint"],
-                  ...(p["from"] !== undefined ? { from: Number(p["from"]) } : {}),
-                  ...(p["to"] !== undefined ? { to: Number(p["to"]) } : {}),
-                  ...(p["steps"] !== undefined ? { steps: Number(p["steps"]) } : {}),
-                },
-              ]
-            : [];
-
-        return sweepCheck({
-          joints,
-          ...(Array.isArray(p["parts"]) ? { parts: p["parts"] as string[] } : {}),
-          ...(Array.isArray(p["against"]) ? { against: p["against"] as string[] } : {}),
-          ...(typeof p["fasteners"] === "boolean" ? { fasteners: p["fasteners"] } : {}),
-          ...(typeof p["touchBelow"] === "number" ? { touchBelow: p["touchBelow"] } : {}),
-          ...(typeof p["most"] === "number" ? { most: p["most"] } : {}),
-          ...(typeof p["seconds"] === "number" ? { seconds: p["seconds"] } : {}),
-        });
-      }
-
-      if (typeof p["joint"] !== "string" || p["from"] === undefined || p["to"] === undefined) {
-        throw new Error("give a joint with from and to, or a motion");
-      }
-
-      return checkMotion(
-        String(p["joint"]),
-        Number(p["from"]),
-        Number(p["to"]),
-        p["steps"] === undefined ? undefined : Number(p["steps"]),
-      );
-    }
-    case "play_motion": {
-      needProject();
-      await rebuildNow();
-
-      if (p["motion"] === null || p["motion"] === undefined) {
-        stopPlaying();
-
-        return "stopped";
-      }
-
-      playMotion(String(p["motion"]));
-
-      const motion = motionById(String(p["motion"]));
-
-      return `playing "${motion.name ?? motion.id}" in the app (${motion.duration} s${motion.loop ? ", looping" : ""}); play_motion with motion null stops it`;
-    }
     case "measure": {
       needProject();
 
@@ -1551,10 +1414,6 @@ async function handle(req: BridgeRequest): Promise<unknown> {
         p["other"] as { part?: string; point: [number, number, number] } | undefined,
         p["tolerance"] === undefined ? undefined : Number(p["tolerance"]),
       );
-    case "joints_from_gears":
-      needProject();
-
-      return tools.gearJoints();
     case "import_file":
       return created(p, () =>
         tools.importBytes(String(p["name"]), String(p["base64"]), p["fullDetail"] === true),
@@ -1622,21 +1481,5 @@ async function handle(req: BridgeRequest): Promise<unknown> {
       return tools.examples();
     case "open_example":
       return created(p, () => tools.openExample(typeof p["id"] === "number" ? p["id"] : String(p["id"])));
-    case "terrain_height":
-      needProject();
-
-      return tools.terrainHeights((p["points"] as [number, number][] | undefined) ?? []);
-    case "place_on_terrain":
-      needProject();
-
-      return tools.placeOnTerrain(
-        String(p["part"]),
-        p["at"] as [number, number] | undefined,
-        p["offset"] === undefined ? 0 : Number(p["offset"]),
-      );
-    case "photo_terrain":
-      needProject();
-
-      return tools.photoTerrain(String(p["folder"]));
   }
 }

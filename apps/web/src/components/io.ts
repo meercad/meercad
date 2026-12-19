@@ -10,17 +10,12 @@ import {
   write3mf,
   writeDxf,
   writeObj,
-  writeRobot,
   writeStl,
   writeSvg,
   writeUsdz,
   writeZip,
   type Curve2,
   type ObjMesh,
-  type RobotActuator,
-  type RobotCollision,
-  type RobotLink,
-  type RobotPart,
   type TexturedMesh,
   type TriangleMesh,
 } from "@meercad/io";
@@ -35,8 +30,6 @@ import {
   applyOp,
   designOf,
   freeVersionName,
-  massOf,
-  materialById,
   motion,
   nextFeatureId,
   partMaterial,
@@ -73,7 +66,6 @@ import {
   useApp,
 } from "../store";
 import { t } from "../lib/i18n";
-import { currentMechanism, currentPoses } from "../lib/mechanism";
 import { sceneryOf } from "../lib/terrain";
 import { exportTexture } from "../lib/meshTexture";
 import { refreshSlicers, slicerFor, type SlicerId } from "../lib/slicers";
@@ -137,11 +129,6 @@ export function seeThroughDoc(doc: MeercadDocument, parts: readonly string[], on
   return next;
 }
 
-/** Parts moved in the joints panel, where they are shown: exports take them as they are seen. */
-function shownPoses(ids: readonly string[]): Map<string, number[]> {
-  return new Map([...currentPoses()].filter(([id, m]) => ids.includes(id) && motion.isMoved(m)));
-}
-
 /** The parts an export takes: the ones asked for, else every part not hidden. */
 function exportIds(parts?: readonly string[]): string[] {
   const hidden = useApp.getState().hidden;
@@ -169,7 +156,8 @@ export async function meshExportFiles(
     format === "obj" && !opts.parts && (currentDoc().references ?? []).some((reference) => !reference.hidden);
   if (!ids.length && !surroundings) throw new Error(t("Nothing to export"));
 
-  const poses = opts.posed === false ? new Map<string, number[]>() : shownPoses(ids);
+  // Parts are exported at rest (moving parts left the app; `posed` is kept for older callers).
+  const poses = new Map<string, number[]>();
   const meshes = ids.length
     ? (await kernel.exportMeshes(ids)).map((mesh) =>
         poses.has(mesh.bodyId) ? motion.placeMesh(mesh, poses.get(mesh.bodyId)!) : mesh,
@@ -263,7 +251,8 @@ export async function usdzFile(
   const ids = exportIds(opts.parts);
   if (!ids.length) throw new Error(t("Nothing to export"));
 
-  const poses = opts.posed === false ? new Map<string, number[]>() : shownPoses(ids);
+  // Parts are exported at rest (moving parts left the app; `posed` is kept for older callers).
+  const poses = new Map<string, number[]>();
   const meshes = (await kernel.exportMeshes(ids)).map((mesh) =>
     poses.has(mesh.bodyId) ? motion.placeMesh(mesh, poses.get(mesh.bodyId)!) : mesh,
   );
@@ -311,165 +300,6 @@ export async function viewInAr(): Promise<void> {
       msg === t("Nothing to export")
         ? msg
         : t("{format} export failed: {error}", { format: "USDZ", error: msg }),
-      "error",
-    );
-  } finally {
-    task.done();
-  }
-}
-
-/** Options of a robot export (MJCF/URDF); the menu uses none of them. */
-export interface RobotExportOptions {
-  /** Model and file name; default the project's name. */
-  name?: string;
-  /** A free joint for links that hang on nothing (a walking robot). Default true. */
-  floating?: boolean;
-  /** Grams per part, e.g. bought motors or printed parts with their infill; others by material. */
-  masses?: Readonly<Record<string, number>>;
-  /** Drive data by joint id (effort, velocity, kp, kv, armature, damping, friction). */
-  actuators?: Readonly<Record<string, RobotActuator>>;
-  /** "shapes" (default): one box, cylinder or sphere per part to collide with; "mesh": the triangles. */
-  collision?: RobotCollision;
-  /** Only these parts; default every part shown. */
-  parts?: readonly string[];
-  /** Parts to leave out as well. */
-  exclude?: readonly string[];
-}
-
-/**
- * The design as a robot for simulation and robot learning: MJCF (MuJoCo, mjlab) and URDF with one
- * STL per part (see writeRobot). Parts held by fixed joints become one link, turning and sliding
- * joints become the robot's joints, each link gets its mass, centre of gravity and inertia, each
- * part a simple collision shape (box, cylinder or sphere) unless the meshes are asked for. Parts
- * without a material count as PLA. The parts at rest, the screen's tessellation (light meshes).
- */
-export async function robotFiles(
-  opts: RobotExportOptions = {},
-): Promise<{ files: Record<string, Uint8Array>; links: RobotLink[]; warnings: string[] }> {
-  await rebuildNow();
-
-  const out = useApp.getState().output;
-  const doc = currentDoc();
-  const bodies = out?.report.bodies ?? [];
-  if (!out || !bodies.length) throw new Error(t("Nothing to export"));
-
-  const all = bodies.map((b) => b.id);
-  const unknown = [...Object.keys(opts.masses ?? {}), ...(opts.exclude ?? [])].filter(
-    (id) => !all.includes(id),
-  );
-  if (unknown.length) throw new Error(t("unknown part {id}", { id: unknown.join(", ") }));
-
-  const ids = exportIds(opts.parts).filter((id) => !opts.exclude?.includes(id));
-  if (!ids.length) throw new Error(t("Nothing to export"));
-
-  const keep = new Set(ids);
-  const left = new Set(all.filter((id) => !keep.has(id)));
-  const meshes = new Map(out.meshes.map((mesh) => [mesh.bodyId, mesh]));
-  const colors = partColors(doc, ids, true);
-  const pla = materialById("pla")!;
-  const warnings: string[] = [];
-  const plain: string[] = [];
-  const parts: RobotPart[] = [];
-
-  for (const b of bodies) {
-    const mesh = meshes.get(b.id);
-    if (!keep.has(b.id) || !mesh || !Number.isFinite(b.volume) || b.volume <= 0) continue;
-
-    const material = partMaterial(doc, b.id);
-    if (!material && opts.masses?.[b.id] === undefined) plain.push(b.id);
-
-    const mass = opts.masses?.[b.id] ?? massOf(b.volume, material ?? pla);
-    const [lo, hi] = [b.bbox.min, b.bbox.max];
-    const centroid = b.centroid ?? ([0, 1, 2].map((k) => (lo[k]! + hi[k]!) / 2) as [number, number, number]);
-    // The kernel's moments are of the volume (mm⁵); without them, the box around the part.
-    const [x, y, z] = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]];
-    const k = mass / b.volume;
-    const m = b.inertia;
-    const inertia: RobotPart["inertia"] = m
-      ? [m[0] * k, m[1] * k, m[2] * k, m[3] * k, m[4] * k, m[5] * k]
-      : [
-          (mass * (y * y + z * z)) / 12,
-          (mass * (x * x + z * z)) / 12,
-          (mass * (x * x + y * y)) / 12,
-          0,
-          0,
-          0,
-        ];
-    const color = colors.get(b.id);
-    parts.push({
-      id: b.id,
-      name: partName(b.id, doc.features),
-      mesh: { positions: mesh.positions, indices: mesh.indices },
-      ...(color ? { color } : {}),
-      mass,
-      centroid,
-      inertia,
-    });
-  }
-
-  if (plain.length) {
-    warnings.push(
-      `${plain.length} parts have no material and count as PLA (${plain.slice(0, 6).join(", ")}${plain.length > 6 ? ", …" : ""})`,
-    );
-  }
-
-  const hiddenOut = all.filter((id) => left.has(id)).length;
-  if (hiddenOut && !opts.parts) warnings.push(`${hiddenOut} parts hidden or excluded, left out`);
-
-  const { mech, problems } = currentMechanism();
-  for (const [id, msg] of Object.entries(problems)) warnings.push(`joint ${id} left out: ${msg}`);
-
-  const name = (opts.name ?? baseName()).replace(/[^\w\-]+/g, "_") || "robot";
-  // Joints to a part left out go with it (carriers of cylindrical joints are no parts and stay).
-  const joints = mech.joints.filter((j) => !left.has(j.a) && !left.has(j.b));
-  const r = writeRobot(
-    parts,
-    joints.map((j) => ({
-      id: j.id,
-      type: j.type,
-      a: j.a,
-      b: j.b,
-      origin: j.origin,
-      axis: j.axis,
-      ...(j.limits ? { limits: j.limits } : {}),
-    })),
-    mech.couplings
-      .filter(
-        (coupling) =>
-          joints.some((j) => j.id === coupling.driver) && joints.some((j) => j.id === coupling.driven),
-      )
-      .map((coupling) => ({ driver: coupling.driver, driven: coupling.driven, ratio: coupling.ratio })),
-    {
-      name,
-      ...(opts.floating !== undefined ? { floating: opts.floating } : {}),
-      ...(opts.actuators ? { actuators: opts.actuators } : {}),
-      ...(opts.collision ? { collision: opts.collision } : {}),
-    },
-  );
-
-  return { files: r.files, links: r.links, warnings: [...warnings, ...r.warnings] };
-}
-
-/** The robot export from the menu: a zip with the MJCF, the URDF and the meshes. */
-export async function exportRobot(): Promise<void> {
-  const task = startTask(t("Preparing the robot for simulation"));
-
-  try {
-    const { files, links, warnings } = await robotFiles();
-    task.done();
-    download(`${baseName()} robot.zip`, writeZip(files) as BlobPart);
-
-    const joints = links.filter((l) => l.joint).length;
-    void showNotice({
-      title: t("Robot exported: {links} links, {joints} joints", { links: links.length, joints }),
-      message: `${t("The zip holds an MJCF file for MuJoCo and mjlab, a URDF for ROS and Isaac Sim, and one mesh per part. Masses come from the parts' materials; each part collides as a box, cylinder or sphere; joints without drive data are passive.")}${warnings.length ? `\n\n${warnings.join("\n")}` : ""}`,
-    });
-  } catch (error) {
-    const msg = error instanceof Error ? error.message : String(error);
-    toast(
-      msg === t("Nothing to export")
-        ? msg
-        : t("{format} export failed: {error}", { format: "MJCF/URDF", error: msg }),
       "error",
     );
   } finally {
@@ -707,7 +537,8 @@ export async function stepFile(
   opts: { parts?: readonly string[]; posed?: boolean } = {},
 ): Promise<{ data: Uint8Array; moved: boolean }> {
   const ids = exportIds(opts.parts);
-  const poses = opts.posed === false ? new Map<string, number[]>() : shownPoses(ids);
+  // Parts are exported at rest (moving parts left the app; `posed` is kept for older callers).
+  const poses = new Map<string, number[]>();
   const data = await kernel.exportStep(
     ids,
     stepParts()

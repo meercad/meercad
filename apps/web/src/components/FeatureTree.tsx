@@ -1,7 +1,6 @@
 import {
   Image as PictureIcon,
   ImageOff,
-  ArrowDownToLine,
   LayoutGrid,
   ClipboardPaste,
   CopyPlus,
@@ -69,7 +68,6 @@ import { meshBodyIds, meshHint } from "../lib/meshParts";
 import { usePrefs } from "../lib/keymap";
 import { partSize, tooBig } from "../lib/printBed";
 import { PART_PALETTE, partColors } from "../lib/partColors";
-import { terrainItems } from "../lib/terrain";
 import { copyParts, hasClip, pasteParts, selectedParts, selectParts } from "../lib/clipboard";
 import { cleanUpMenu } from "./TerrainTools";
 import { startMarking, startScaling } from "../lib/terrainDraw";
@@ -874,7 +872,6 @@ function Bodies() {
                 ? [{ label: sw.label, icon: sw.shown ? <ImageOff /> : <PictureIcon />, onClick: sw.onClick }]
                 : [];
             })(),
-            ...terrainItems(id, { set: <ArrowDownToLine />, place: <MapPin /> }),
             { label: t("Gridfinity bin for this part"), icon: <LayoutGrid />, onClick: () => binForPart(id) },
             ...(meshParts.has(id)
               ? [

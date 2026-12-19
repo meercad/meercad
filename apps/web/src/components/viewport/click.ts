@@ -5,12 +5,11 @@
  */
 import { samePick, type Pick, type PickKind, type Viewport } from "@meercad/viewport";
 import type { RebuildOutput } from "@meercad/kernel/client";
-import { jointPick } from "../../lib/mechanism";
 import { meshBodyIds, meshHint } from "../../lib/meshParts";
 import { layOnFace, pickFaceToLay, usePrintCheck } from "../../lib/printability";
 import { sectionOnPick, useViewSection } from "../../lib/viewSection";
 import { clearScanMeasure, measureOnScan } from "../../lib/scanMeasure";
-import { placeAt, sketchOnTerrain, useTerrainPlace } from "../../lib/terrain";
+import { sketchOnTerrain } from "../../lib/terrain";
 import { addMarkPoint, measurePoint, useTerrainDraw, useTerrainMeasure } from "../../lib/terrainDraw";
 import { curveOfPick } from "../../lib/sketchEdge";
 import { choosePlane } from "../../lib/sketchPlane";
@@ -51,7 +50,6 @@ export function clickInView(
 ): void {
   const state = useApp.getState();
   if (clickOnTerrainOrPlate(viewport, pick, at, state)) return;
-  if (!state.dialog && jointPick(pick)) return;
   if (state.pickingSketchPlane) return pickSketchPlane(viewport, pick, at, state, ground);
   if (state.measure.active) return measurePick(pick, state);
 
@@ -97,15 +95,6 @@ function clickOnTerrainOrPlate(
   if (useTerrainDraw.getState().kind) {
     const hit = at && viewport.sceneryHit(at[0], at[1]);
     if (hit) addMarkPoint(hit.point, hit.id);
-
-    return true;
-  }
-
-  // A part waiting to be set onto the terrain goes where it is clicked.
-  if (useTerrainPlace.getState().body) {
-    const hit = at && viewport.sceneryHit(at[0], at[1]);
-    if (hit) placeAt(hit.point);
-    else toast(t("Click on the terrain"), "error");
 
     return true;
   }

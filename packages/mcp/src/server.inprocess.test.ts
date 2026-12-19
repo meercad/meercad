@@ -136,10 +136,6 @@ describe("MCP server in process", () => {
       ["send_to_slicer", { slicer: "prusa" }, "send_to_slicer", { slicer: "prusa" }],
       ["list_materials", {}, "list_materials"],
       ["measure", { a: { face: "ex1.end_cap" } }, "measure", { a: { face: "ex1.end_cap" } }],
-      ["set_pose", { values: { j1: 30 } }, "set_pose", { values: { j1: 30 } }],
-      ["check_clearance", {}, "check_clearance"],
-      ["check_motion", { joint: "j1", steps: 4 }, "check_motion", { joint: "j1", steps: 4 }],
-      ["play_motion", { motion: null }, "play_motion", { motion: null }],
       ["get_version", { name: "v1" }, "get_version", { name: "v1" }],
       ["check_interference", { seconds: 5 }, "check_interference", { seconds: 5 }],
       ["wall_thickness", { part: "ex1" }, "wall_thickness", { part: "ex1" }],
@@ -148,7 +144,6 @@ describe("MCP server in process", () => {
       ["repair_mesh", { part: "im1", reduce: 0.05 }, "repair_mesh", { part: "im1", reduce: 0.05 }],
       ["rebuild_mesh", { part: "im1" }, "rebuild_mesh", { part: "im1" }],
       ["measure_scan", { part: "im1", point: [0, 0, 0] }, "measure_scan", { part: "im1", point: [0, 0, 0] }],
-      ["joints_from_gears", {}, "joints_from_gears"],
       ["set_visibility", { only: ["ex1"] }, "set_visibility", { only: ["ex1"] }],
       ["rename_project", { name: "R" }, "rename_project", { name: "R" }],
       ["list_folders", {}, "list_folders"],
@@ -156,9 +151,6 @@ describe("MCP server in process", () => {
       ["move_project", { folder: "F" }, "move_project", { folder: "F" }],
       ["list_examples", {}, "list_examples"],
       ["open_example", { id: 3 }, "open_example", { id: 3 }],
-      ["terrain_height", { points: [[1, 2]] }, "terrain_height", { points: [[1, 2]] }],
-      ["place_on_terrain", { part: "ex1", offset: 1 }, "place_on_terrain", { part: "ex1", offset: 1 }],
-      ["photo_terrain", { folder: dir }, "photo_terrain", { folder: dir }],
     ];
 
     for (const [tool, args, method, sent] of calls) {
@@ -212,22 +204,6 @@ describe("MCP server in process", () => {
     expect(readFileSync(file).toString()).toBe("png-bytes");
     expect(last("render_view")!.params).toMatchObject({ view: "top", width: 640 });
     expect(last("render_view")!.params["path"]).toBeUndefined();
-
-    answers["render_motion"] = (p) => ({
-      png: PNG,
-      frames: [0, 90],
-      ...(p["video"] ? { gif: b64("GIF89a") } : {}),
-    });
-
-    const sheet = await callTool("render_motion", { joint: "j1" });
-    expect(sheet.content[0]).toMatchObject({ type: "image", data: PNG });
-    expect(JSON.parse(textOf(sheet))).toEqual({ frames: [0, 90] });
-
-    const gif = join(dir, "m.gif");
-    const video = await callTool("render_motion", { joint: "j1", video: { path: gif, frames: 8 } });
-    expect(textOf(video)).toContain(`wrote a 6 byte GIF to ${gif}`);
-    expect(readFileSync(gif).toString()).toBe("GIF89a");
-    expect(last("render_motion")!.params["video"]).toEqual({ frames: 8 });
 
     answers["drawing"] = () => ({
       file: b64("%PDF-1.7"),
@@ -505,23 +481,6 @@ describe("MCP server in process", () => {
     expect(textOf(failed)).toMatch(/token expired/);
     expect(asked).toEqual(["piece", "done"]);
     delete answers["staged_files"];
-  });
-
-  it("writes a robot's files into its folder", async () => {
-    answers["export_robot"] = () => ({
-      files: { "r.xml": b64("<mujoco/>"), "r.urdf": b64("<robot/>"), "meshes/a.stl": b64("s") },
-      links: [{ name: "base", parts: ["a"], mass: 0.1, parent: null, joint: null }],
-      warnings: ["no material"],
-    });
-
-    const out = join(dir, "robot");
-    const r = JSON.parse(
-      textOf(await callTool("export_robot", { project: "P1", path: out, collision: "mesh" })),
-    );
-    expect(r.wrote).toEqual([join(out, "r.xml"), join(out, "r.urdf")]);
-    expect(r.meshes).toBe(`1 STL files in ${join(out, "meshes")}`);
-    expect(readFileSync(join(out, "meshes", "a.stl")).toString()).toBe("s");
-    expect(r.warnings).toEqual(["no material"]);
   });
 
   it("opens in a slicer and says what it sent", async () => {

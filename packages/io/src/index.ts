@@ -20,16 +20,3 @@ export {
 } from "./drawing.js";
 export { writeZip } from "./zip.js";
 export { storedZip, writeUsda, writeUsdz, type UsdzMesh } from "./usdz.js";
-export {
-  fitCollisionShape,
-  writeRobot,
-  type CollisionShape,
-  type RobotActuator,
-  type RobotCollision,
-  type RobotCoupling,
-  type RobotExport,
-  type RobotJoint,
-  type RobotLink,
-  type RobotOptions,
-  type RobotPart,
-} from "./robot.js";

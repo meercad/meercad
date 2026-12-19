@@ -1,5 +1,4 @@
 import {
-  Bot,
   Check,
   Search,
   ChevronDown,
@@ -48,7 +47,6 @@ import { askText } from "./Ask";
 import type { MenuEntry } from "./Menu";
 import {
   exportMesh,
-  exportRobot,
   exportSketch,
   exportStep,
   exportVariants,
@@ -107,7 +105,6 @@ export function TopBar() {
   const nameBtn = useRef<HTMLButtonElement>(null);
   const units = useApp((state) => state.doc.units ?? "mm");
   const variants = useApp((state) => state.doc.variants?.length ?? 0);
-  const hasJoints = useApp((state) => (state.doc.mechanism?.joints.length ?? 0) > 0);
   const slicers = useSlicers((s) => s.slicers);
   const searchKey = useKey("palette");
   // Command search for every tool and command; on touch screens this button is the way in.
@@ -146,10 +143,6 @@ export function TopBar() {
       onClick: () => void exportMesh("obj"),
     },
     { label: t("STEP (CAD exchange)"), icon: <FileDown />, onClick: () => void exportStep() },
-    // A design with joints can go to a physics simulator as a robot (MuJoCo, mjlab, ROS, Isaac Sim).
-    ...(hasJoints
-      ? [{ label: t("Robot (MJCF/URDF for simulation)"), icon: <Bot />, onClick: () => void exportRobot() }]
-      : []),
     // In the apps AR is a top-level entry; the browser hands out the USDZ file instead.
     ...(nativeApp
       ? []

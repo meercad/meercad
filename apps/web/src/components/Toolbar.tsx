@@ -11,11 +11,9 @@ import {
   Hexagon,
   Import,
   Layers,
-  Link2,
   ScanLine,
   Orbit,
   DoorOpen,
-  Map as MapIcon,
   Trees,
   Mountain,
   MousePointer2,
@@ -52,7 +50,6 @@ import {
   type SVGProps,
 } from "react";
 import type { FeatureOp } from "@meercad/schema";
-import { toggleJoints, useMotion } from "../lib/mechanism";
 import { FEATURES } from "../lib/features";
 import { keyFor, usePrefs, type Action } from "../lib/keymap";
 import { toggleConstruction } from "../sketch/actions";
@@ -62,7 +59,6 @@ import { useCompact } from "../lib/layout";
 import { importFile } from "./io";
 import { Kbd } from "./Kbd";
 import { canScan, scanObject } from "../lib/scan";
-import { buildTerrain, canBuildTerrain } from "../lib/terrain";
 import { canScanSpaces, scanArea, scanRoom } from "../lib/roomScan";
 import { t } from "../lib/i18n";
 import { sureTap } from "../lib/gestures";
@@ -183,12 +179,11 @@ function useEntries(): RailEntry[] {
   const sketchId = useApp((state) => state.sketchId);
   const activeOp = useApp((state) => state.dialog?.feature.op);
   const measure = useApp((state) => state.measure.active);
-  const joints = useMotion((s) => s.open);
   const ui = useSketchUi();
   usePrefs((prefs) => prefs.keys); // badges follow the shortcut preset
 
   const canScanHere = useCanScan();
-  const scan = canScanHere || canBuildTerrain;
+  const scan = canScanHere;
 
   if (sketchId) {
     const cur = ui.tool;
@@ -325,15 +320,6 @@ function useEntries(): RailEntry[] {
     },
     "sep",
     {
-      id: "joints",
-      icon: Link2,
-      label: t("Joints"),
-      ...withKbd(keyFor("joints")),
-      hint: t("Joints: parts that turn or slide; drag them to try"),
-      active: joints,
-      run: toggleJoints,
-    },
-    {
       id: "measure",
       icon: Ruler,
       label: t("Measure"),
@@ -399,19 +385,6 @@ function useEntries(): RailEntry[] {
                         "A garden bed, a terrace, a corner: walk about, the app shows what is in; true size, no drone",
                       ),
                       run: () => void scanArea(),
-                    },
-                  ]
-                : []),
-              ...(canBuildTerrain
-                ? [
-                    {
-                      id: "scan-terrain",
-                      icon: MapIcon,
-                      label: t("Area (drone photos)"),
-                      hint: t(
-                        "A textured model of an area from a folder of overlapping drone photos; true size and north from their GPS",
-                      ),
-                      run: () => void buildTerrain(),
                     },
                   ]
                 : []),

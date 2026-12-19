@@ -25,7 +25,6 @@ function sections(
           (op) => [FEATURES[op].label, map[op as Action][0]!] as [string, string],
         ),
         [t("Measure"), keys(map, "measure")],
-        [t("Joints"), keys(map, "joints")] as [string, string],
         [t("Command search"), keys(map, "palette")],
         ...(map.repeat[0] ? [[t("Repeat last command"), keys(map, "repeat")] as [string, string]] : []),
         [t("Import file"), "Mod+O"],

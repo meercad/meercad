@@ -179,65 +179,6 @@
   }
  ],
  "rollback": null,
- "mechanism": {
-  "joints": [
-   {
-    "id": "j_np1_carriage",
-    "name": "MGN12 carriage",
-    "type": "slider",
-    "a": "np1_carriage",
-    "b": "np1",
-    "anchor": {
-     "edge": {
-      "edge": [
-       "np1.top",
-       "np1.right"
-      ]
-     }
-    },
-    "limits": [
-     0,
-     "(travel) - 34.7 mm"
-    ]
-   },
-   {
-    "id": "j_np2",
-    "name": "Tr8x8 turning",
-    "type": "revolute",
-    "a": "np2",
-    "b": "ground",
-    "anchor": {
-     "axisOf": {
-      "face": "np2.rod"
-     }
-    }
-   },
-   {
-    "id": "j_np2_nut",
-    "name": "Tr8x8 nut",
-    "type": "slider",
-    "a": "np2_nut",
-    "b": "ground",
-    "anchor": {
-     "axisOf": {
-      "face": "np2.rod"
-     }
-    },
-    "limits": [
-     0,
-     "(travel + 20 mm) - 15 mm"
-    ]
-   }
-  ],
-  "couplings": [
-   {
-    "id": "c_np2_nut",
-    "driver": "j_np2",
-    "driven": "j_np2_nut",
-    "ratio": 0.022222222222222223
-   }
-  ]
- },
  "partColors": {
   "np1": "#bcc0c5",
   "np1_carriage": "#5a5f66",

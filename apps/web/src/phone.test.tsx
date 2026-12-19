@@ -137,7 +137,8 @@ describe("the phone layout", () => {
     await act(async () => void fireEvent.click(barButton("More")!));
 
     const more = document.querySelector(".tool-sheet")!.textContent;
-    for (const name of ["Transform", "Joints", "Measure", "Mirror"]) expect(more).toContain(name);
+    for (const name of ["Transform", "Measure", "Mirror"]) expect(more).toContain(name);
+    expect(more).not.toContain("Joints");
     await act(async () => void fireEvent.pointerDown(document.querySelector(".tool-sheet-backdrop")!));
     expect(document.querySelector(".tool-sheet")).toBeNull();
   });

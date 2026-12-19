@@ -3,10 +3,9 @@
  * effects run), its input (viewport/pointer.ts, click.ts, contextMenu.tsx) and what lies over it.
  */
 import type { DisplayMode, Viewport } from "@meercad/viewport";
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useKey, usePrefs } from "../lib/keymap";
 import { usePrintCheck } from "../lib/printability";
-import { useTerrainPlace } from "../lib/terrain";
 import { SketchEditor } from "../sketch/SketchEditor";
 import { useApp } from "../store";
 import { InlineValues } from "./InlineValues";
@@ -31,10 +30,8 @@ import {
   useCreateViewport,
   useGridUnit,
   useHighlighter,
-  useJointGlyphs,
   usePartLooks,
   usePhoneInset,
-  usePoses,
   useScanShapes,
   useScene,
   useScenery,
@@ -57,7 +54,7 @@ export function ViewportView() {
   const dialog = useApp((state) => state.dialog);
   const measure = useApp((state) => state.measure);
   const pickingPlane = useApp((state) => state.pickingSketchPlane);
-  const placing = useTerrainPlace((s) => !!s.body) || usePrintCheck((s) => s.picking);
+  const placing = usePrintCheck((s) => s.picking);
   const doc = useApp((state) => state.doc);
   const layingOnFace = usePrintCheck((s) => s.picking);
   const pickingSection = useViewSection((s) => s.picking);
@@ -80,8 +77,6 @@ export function ViewportView() {
 
   const scene = useScene(viewport, output, doc, hidden, sketchId, dialog);
   usePhoneInset(viewport, dialog, measure.active, sketchId);
-  usePoses(viewport, output, doc.mechanism, dialog);
-  useJointGlyphs(viewport, output, doc.mechanism);
   useViewFlags(viewport, output, sketchId, dialog);
   useViewPointer(viewport, boxRef, setBox);
   useSectionSync(viewport);

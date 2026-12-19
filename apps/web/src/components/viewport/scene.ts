@@ -1,12 +1,11 @@
 /**
- * What the 3D view shows, worked out from the rebuild and the document: bodies, sketches, planes and
- * the joint symbols, and which feature a pick belongs to. Pure functions, so they are tested on their
+ * What the 3D view shows, worked out from the rebuild and the document: bodies, sketches and planes,
+ * and which feature a pick belongs to. Pure functions, so they are tested on their
  * own.
  */
 import type { RebuildOutput } from "@meercad/kernel/client";
-import { motion } from "@meercad/model";
-import type { Feature, Joint } from "@meercad/schema";
-import type { JointGlyph, Pick, PlaneView, SceneData, SketchView } from "@meercad/viewport";
+import type { Feature } from "@meercad/schema";
+import type { Pick, PlaneView, SceneData, SketchView } from "@meercad/viewport";
 import { sketchesUsed } from "../../lib/features";
 import { meshBodyIds } from "../../lib/meshParts";
 import { PLANE_LABELS } from "../../lib/topology";
@@ -133,51 +132,6 @@ function sceneBodies(output: RebuildOutput, features: readonly Feature[]): Rebui
       ? { ...mesh, edgeLines: new Float32Array(), edgeRanges: new Int32Array() }
       : mesh,
   );
-}
-
-/**
- * The joint symbols while the joints panel is open; the one being edited stands out. Switched off they
- * stay away so the motion shows alone, except for the joint being edited.
- */
-export function jointGlyphsFor(
-  joints: readonly Joint[],
-  frames: Report["joints"],
-  editedJoint: string | undefined,
-  showJoints: boolean,
-): JointGlyph[] {
-  return joints.flatMap((j) => {
-    const f = frames.find((x) => x.id === j.id);
-    if (!f || f.error || j.suppressed) return [];
-
-    const active = editedJoint === j.id;
-    if (!showJoints && !active) return [];
-
-    const on = j.b !== "ground" ? { parent: j.b } : {};
-
-    // A cylindrical joint shows a ring to turn it (riding on its slide) and an arrow to slide it.
-    if (j.type === "cylindrical") {
-      return [
-        {
-          id: `${j.id}${motion.TURN}`,
-          type: "revolute" as const,
-          origin: f.origin,
-          axis: f.axis,
-          parent: motion.cylindricalCarrier(j.id),
-          active,
-        },
-        {
-          id: `${j.id}${motion.SLIDE}`,
-          type: "slider" as const,
-          origin: f.origin,
-          axis: f.axis,
-          ...on,
-          active,
-        },
-      ];
-    }
-
-    return [{ id: j.id, type: j.type, origin: f.origin, axis: f.axis, ...on, active }];
-  });
 }
 
 /** The feature a pick opens: its sketch, its plane, or the latest feature that shaped the face. */

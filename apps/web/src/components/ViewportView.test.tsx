@@ -1,7 +1,8 @@
 /**
  * The 3D view (ViewportView.tsx) mounted in happy-dom with the real viewport and the real kernel;
  * only the WebGL drawing is left out (apps/web/test/setup.ts). The view takes the design's parts,
- * hides and colours them, measures between picks, and the joints panel moves them.
+ * hides and colours them, measures between picks, and shows a design with joints (kept from an
+ * older file) at rest.
  */
 import { act, cleanup } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -9,7 +10,6 @@ import type { Feature, SketchEntity } from "@meercad/schema";
 import { apply, getViewport, newProject, useApp } from "../store";
 import { rebuilt, renderUi } from "../../test/ui";
 import { ViewportView } from "./ViewportView";
-import { openForCheck, restPose, setJointValue, useMotion } from "../lib/mechanism";
 
 const rect = (p: string, x: number, y: number, w: number, h: number): SketchEntity[] => [
   { id: `${p}1`, type: "point", x, y },
@@ -80,15 +80,10 @@ describe("the 3D view", () => {
     expect(getViewport()).toBeTruthy();
   });
 
-  it("moves a part when the joints panel moves it", async () => {
+  it("keeps the joints of an older design and shows its parts at rest", async () => {
     renderUi(<ViewportView />);
     await rebuilt();
-    await act(async () => {
-      openForCheck();
-      setJointValue("j1", -20);
-    });
-    expect(useMotion.getState().free["j1"]).toBe(-20);
-    await act(async () => restPose());
-    await act(async () => useMotion.setState({ open: false }));
+    expect(useApp.getState().doc.mechanism?.joints.map((j) => j.id)).toEqual(["j1"]);
+    expect(useApp.getState().output?.report.bodies.map((b) => b.id)).toEqual(["ex1", "ex2"]);
   });
 });

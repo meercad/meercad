@@ -12,7 +12,6 @@ import {
   Copy,
   CopyPlus,
   Eraser,
-  FlaskConical,
   Eye,
   EyeOff,
   Focus,
@@ -38,8 +37,6 @@ import {
 import type { ReactNode } from "react";
 import { copyParts, hasClip, pasteParts, selectAll, selectedParts } from "../../lib/clipboard";
 import { deleteBodies, deleteModelSelection } from "../../lib/deletion";
-import { isCompact } from "../../lib/layout";
-import { nativeApp } from "../../lib/native";
 import { hideDeviation, showDeviation, useDeviation } from "../../lib/deviation";
 import { FEATURES, partName } from "../../lib/features";
 import { keyFor } from "../../lib/keymap";
@@ -50,7 +47,7 @@ import { meshBodyIds } from "../../lib/meshParts";
 import { textureToggle } from "../../lib/meshTexture";
 import { binForPart } from "../../lib/partBin";
 import { hidePrintCheck, layOnFace, showPrintCheck, usePrintCheck } from "../../lib/printability";
-import { sketchOnTerrain, terrainItems } from "../../lib/terrain";
+import { sketchOnTerrain } from "../../lib/terrain";
 import { addMarkPoint, clearTerrainMeasure, measurePoint, startMarking } from "../../lib/terrainDraw";
 import { hideThickness, showThickness, useThickness } from "../../lib/thickness";
 import { planeSpecForPick, PLANE_LABELS } from "../../lib/topology";
@@ -378,7 +375,6 @@ function partItems(bodyId: string, state: AppState): Item[] {
       kbd: "Mod+D",
       onClick: () => (copyParts(partsFor(bodyId)), void pasteParts()),
     },
-    ...terrainItems(bodyId, { set: <ArrowDownToLine />, place: <MapPin /> }),
     {
       label: state.doc.seeThrough?.includes(bodyId) ? t("Show solid") : t("Show see-through"),
       icon: <Ghost />,

@@ -102,11 +102,8 @@ describe("the editor's bars", () => {
     expect(useApp.getState().showPlanes).toBeDefined();
   });
 
-  it("opens the joints panel and measuring, and the side panel", async () => {
-    await click(/^Joints/);
-    await settle();
-    expect((await import("./lib/mechanism")).useMotion.getState().open).toBe(true);
-    await click(/^Joints/);
+  it("opens measuring and the side panel, and offers no joints", async () => {
+    expect(screen.queryByRole("button", { name: /^Joints/ })).toBeNull();
     await click(/^Measure/);
     await settle();
     expect(useApp.getState().measure.active).toBe(true);

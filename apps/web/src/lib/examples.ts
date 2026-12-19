@@ -237,7 +237,7 @@ const flange: MeercadDocument = {
   rollback: null,
 };
 
-/** Two meshing gears that turn together in the joints panel. */
+/** Two meshing gears. */
 const gearPair: MeercadDocument = {
   format: "meercad/1",
   params: { module: "1.5 mm", pinion: "15", wheel: "30", width: "8 mm", shaft: "5 mm" },
@@ -265,18 +265,11 @@ const gearPair: MeercadDocument = {
       mode: "new_body",
     },
   ],
-  mechanism: {
-    joints: [
-      { id: "j1", name: "Pinion", type: "revolute", a: "gr1", b: "ground", anchor: { gear: "gr1" } },
-      { id: "j2", name: "Wheel", type: "revolute", a: "gr2", b: "ground", anchor: { gear: "gr2" } },
-    ],
-    couplings: [{ id: "c1", driver: "j1", driven: "j2", ratio: "-pinion / wheel" }],
-  },
   partColors: exampleGreys("gr2"),
   rollback: null,
 };
 
-/** A box with a lid on a pin: the lid swings open in the joints panel. */
+/** A box with a lid on a pin. */
 const hingeRect = rect("width", "depth", 60, 40);
 const hingedBox: MeercadDocument = {
   format: "meercad/1",
@@ -329,27 +322,6 @@ const hingedBox: MeercadDocument = {
       mode: "new_body",
     },
   ],
-  mechanism: {
-    joints: [
-      {
-        id: "j1",
-        name: "Pin",
-        type: "fixed",
-        a: "ex3",
-        b: "ex1",
-        anchor: { axisOf: { face: "ex3.side[sk3.c1]" } },
-      },
-      {
-        id: "j2",
-        name: "Lid",
-        type: "revolute",
-        a: "ex2",
-        b: "ex1",
-        anchor: { axisOf: { face: "ex3.side[sk3.c1]" } },
-        limits: [0, 110],
-      },
-    ],
-  },
   partColors: exampleGreys("ex2", "ex3"),
   rollback: null,
 };
@@ -656,8 +628,8 @@ export const EXAMPLES: Example[] = [
   { name: "Mounting plate", description: "Holes, countersinks, rounded corners", doc: bracket },
   { name: "Project box", description: "Shelled enclosure with fillets", doc: box },
   { name: "Flange", description: "Circular bolt pattern", doc: flange },
-  { name: "Gear pair", description: "Meshing gears that turn together", doc: gearPair },
-  { name: "Hinged box", description: "Lid on a pin that swings open", doc: hingedBox },
+  { name: "Gear pair", description: "Meshing gears with a bore and a D-flat", doc: gearPair },
+  { name: "Hinged box", description: "A lid on a hinge pin", doc: hingedBox },
   { name: "Name plate", description: "Raised and engraved text", doc: namePlate },
   {
     name: "Storage grid with labels",

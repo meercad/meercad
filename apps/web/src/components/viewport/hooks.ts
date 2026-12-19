@@ -13,13 +13,12 @@ import { t } from "../../lib/i18n";
 import { navigationFor, usePrefs } from "../../lib/keymap";
 import { isCompact, usePhoneSheets } from "../../lib/layout";
 import { partLooks } from "../../lib/materials";
-import { currentPoses, joinedParts, partDrag, useMotion } from "../../lib/mechanism";
 import { meshBodyIds } from "../../lib/meshParts";
 import { bodyTextures } from "../../lib/meshTexture";
 import { partColors } from "../../lib/partColors";
 import { usePrintCheck } from "../../lib/printability";
 import { scanOf, useScanMeasure } from "../../lib/scanMeasure";
-import { sceneryOf, useTerrainPlace } from "../../lib/terrain";
+import { sceneryOf } from "../../lib/terrain";
 import {
   beginStroke,
   clearTerrainMeasure,
@@ -33,14 +32,10 @@ import { useThickness } from "../../lib/thickness";
 import { docUnit } from "../../lib/units";
 import { setViewport, useApp, type DialogState } from "../../store";
 import { ViewPointer, type SelectionBox } from "./pointer";
-import { EMPTY_SCENE, jointGlyphsFor, sceneFor } from "./scene";
+import { EMPTY_SCENE, sceneFor } from "./scene";
 
 type View = Viewport | null;
 
-const NO_HITS: [string, string][] = [];
-const NO_PARTS: string[] = [];
-/** Parts that run into each other, or cannot move further, show in this colour. */
-const HIT_COLOR = "#d93f3f";
 /** A rebuild that takes longer than this (ms) says so in the status line. */
 const SLOW_BUILD_MS = 700;
 /** The status dot shows busy this long (ms) after each new model. */
@@ -285,9 +280,7 @@ function scanShapeGroup(scanShapes: ReturnType<typeof useScanMeasure.getState>["
 }
 
 /**
- * Part colours and finishes. Parts that run into each other while the joints panel is open show red; so
- * do parts that cannot move further this way (links in line, a joint at its limit). Materials give parts
- * their finish (PBR).
+ * Part colours and finishes. Materials give parts their finish (PBR).
  */
 export function usePartLooks(
   viewport: View,
@@ -295,17 +288,11 @@ export function usePartLooks(
   output: RebuildOutput | null,
   colorParts: boolean,
 ): void {
-  const hits = useMotion((s) => (s.open ? s.hits : NO_HITS));
-  const blocked = useMotion((s) => (s.open ? s.blocked : NO_PARTS));
   useEffect(() => {
     if (!viewport) return;
 
-    const colors = partColors(doc, output?.report.bodies.map((b) => b.id) ?? [], colorParts);
-    const red = [...hits.flat(), ...blocked];
-    viewport.setBodyColors(
-      red.length ? new Map([...colors, ...red.map((id): [string, string] => [id, HIT_COLOR])]) : colors,
-    );
-  }, [viewport, doc, output, colorParts, hits, blocked]);
+    viewport.setBodyColors(partColors(doc, output?.report.bodies.map((b) => b.id) ?? [], colorParts));
+  }, [viewport, doc, output, colorParts]);
   useEffect(() => {
     if (!viewport) return;
 
@@ -416,7 +403,6 @@ export function usePhoneInset(
   measuring: boolean,
   sketchId: string | null,
 ): void {
-  const motionOpen = useMotion((s) => s.open);
   const sideOpen = useApp((state) => state.sideOpen);
   const phoneConstraints = usePhoneSheets((s) => s.constraints);
   useEffect(() => {
@@ -447,64 +433,7 @@ export function usePhoneInset(
       window.clearTimeout(t);
       window.removeEventListener("resize", update);
     };
-  }, [viewport, dialog, measuring, sideOpen, sketchId, phoneConstraints, motionOpen]);
-}
-
-/**
- * Moving parts: poses from the joint values; parts can be dragged while the joints panel is open. A part
- * being set onto the terrain shows where it would stand.
- */
-export function usePoses(
-  viewport: View,
-  output: RebuildOutput | null,
-  mechanism: MeercadDocument["mechanism"],
-  dialog: DialogState | null,
-): void {
-  const motionOpen = useMotion((s) => s.open);
-  const motionFree = useMotion((s) => s.free);
-  const motionTick = useMotion((s) => s.tick);
-  const placeMove = useTerrainPlace((s) => s.move);
-  const placeBody = useTerrainPlace((s) => s.body);
-  useEffect(() => {
-    if (!viewport) return;
-
-    viewport.partDrag = motionOpen && !dialog ? partDrag : null;
-
-    const poses = currentPoses();
-
-    if (placeBody && placeMove) {
-      for (const id of joinedParts(placeBody)) {
-        poses.set(id, new THREE.Matrix4().makeTranslation(...placeMove).toArray());
-      }
-    }
-
-    viewport.setPoses(poses);
-  }, [viewport, motionOpen, motionFree, motionTick, output, mechanism, dialog, placeBody, placeMove]);
-}
-
-/** Joint symbols while the joints panel is open (see jointGlyphsFor). */
-export function useJointGlyphs(
-  viewport: View,
-  output: RebuildOutput | null,
-  mechanism: MeercadDocument["mechanism"],
-): void {
-  const motionOpen = useMotion((s) => s.open);
-  const motionDraft = useMotion((s) => s.draft);
-  const showJoints = usePrefs((prefs) => prefs.showJoints);
-  useEffect(() => {
-    if (!viewport) return;
-
-    viewport.setJointGlyphs(
-      motionOpen
-        ? jointGlyphsFor(
-            mechanism?.joints ?? [],
-            output?.report.joints ?? [],
-            motionDraft?.joint.id,
-            showJoints,
-          )
-        : [],
-    );
-  }, [viewport, motionOpen, output, mechanism, motionDraft?.joint.id, showJoints]);
+  }, [viewport, dialog, measuring, sideOpen, sketchId, phoneConstraints]);
 }
 
 /**

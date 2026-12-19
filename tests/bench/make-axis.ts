@@ -1,7 +1,6 @@
-// Writes the linear axis example (apps/web/src/examples/41-linear-axis.meercad) with its joints made as the
-// app makes them.
+// Writes the linear axis example (apps/web/src/examples/41-linear-axis.meercad).
 import { writeFileSync } from "node:fs";
-import { applyOp, withMotion } from "@meercad/model";
+import { applyOp } from "@meercad/model";
 import type { DocOp, MeercadDocument } from "@meercad/schema";
 import { rect, sketch } from "../acceptance/helpers.js";
 
@@ -96,7 +95,7 @@ const ops: DocOp[] = [
   },
 ];
 let d = base;
-for (const op of ops) for (const o of withMotion([op], d)) d = applyOp(d, o);
+for (const op of ops) d = applyOp(d, op);
 writeFileSync(
   new URL("../../apps/web/src/examples/41-linear-axis.meercad", import.meta.url),
   JSON.stringify(d, null, 1) + "\n",

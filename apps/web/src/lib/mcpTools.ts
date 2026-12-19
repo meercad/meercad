@@ -18,7 +18,6 @@ import {
 } from "../components/io";
 import {
   currentDoc,
-  getViewport,
   kernel,
   newProject,
   rebuildNow,
@@ -31,12 +30,10 @@ import { showDeviation, hideDeviation, useDeviation, TOLERANCE } from "./deviati
 import { EXAMPLES } from "./examples";
 import { partName } from "./features";
 import { t } from "./i18n";
-import { jointsFromGears } from "./mechanism";
 import { rebuildMeshPart } from "./meshConvert";
 import { importOf, runMeshRepair, useMeshRepair } from "./meshRepair";
 import { createFolder, listFolders, moveProject } from "./persistence";
 import { scanOf } from "./scanMeasure";
-import { placeAt, setOnTerrain, useTerrainPlace } from "./terrain";
 import { hideThickness, measureWalls, showMeasured, useThickness, WALL_SAMPLES } from "./thickness";
 import {
   checkPart,
@@ -448,23 +445,6 @@ export async function measureScan(
   };
 }
 
-// ---------------------------------------------------------------- mechanism
-
-export async function gearJoints() {
-  await rebuildNow();
-
-  const n = jointsFromGears();
-
-  return {
-    jointsAdded: n,
-    joints: currentDoc().mechanism?.joints.map((j) => j.id) ?? [],
-    couplings:
-      currentDoc().mechanism?.couplings?.map(
-        (coupling) => `${coupling.driver} → ${coupling.driven} × ${coupling.ratio}`,
-      ) ?? [],
-  };
-}
-
 // ---------------------------------------------------------------- files
 
 /** Imports a file as the app does (also DXF/SVG as a sketch, and .meercad as a new project). */
@@ -615,72 +595,4 @@ export async function openExample(which: number | string) {
   await newProject(doc, t(example.name));
 
   return { project: useApp.getState().project };
-}
-
-// ---------------------------------------------------------------- terrains
-
-/**
- * The shown terrains once the viewport has loaded them (opening a project decodes them in the background).
- */
-async function terrainReady() {
-  if (!(currentDoc().references ?? []).some((reference) => !reference.hidden)) {
-    throw new Error("no terrain or scanned area is shown in this design");
-  }
-
-  return wait(() => getViewport()?.sceneryBox() ?? null, 60_000);
-}
-
-/**
- * Ground heights of the shown terrains at x/y points (mm, design coordinates; null where there is none), and
- * their extent.
- */
-export async function terrainHeights(points: [number, number][]) {
-  const box = await terrainReady();
-  const viewport = getViewport()!;
-
-  return {
-    extent: { min: vec(box.min), max: vec(box.max) },
-    points: points.map(([x, y]) => {
-      const h = viewport.sceneryHeight(x, y);
-
-      return { x, y, z: h === null ? null : round(h) };
-    }),
-  };
-}
-
-/**
- * Stands a part on the terrain: under where it is, or at x/y (its lowest point on the ground plus `offset`
- * mm).
- */
-export async function placeOnTerrain(part: string, at?: [number, number], offset = 0) {
-  await rebuildNow();
-  needPart(part);
-  await terrainReady();
-
-  const r = await said(() => {
-    if (!at) return setOnTerrain(part);
-
-    const z = getViewport()?.sceneryHeight(at[0], at[1]);
-    if (z === null || z === undefined) throw new Error(`there is no terrain at [${at.join(", ")}]`);
-
-    useTerrainPlace.setState({ body: part, offset, move: null });
-    placeAt([at[0], at[1], z]);
-  });
-  const out = await rebuildNow();
-  const b = out.report.bodies.find((x) => x.id === part);
-
-  return { ...r, ...(b ? { bbox: { min: vec(b.bbox.min), max: vec(b.bbox.max) } } : {}) };
-}
-
-/** A terrain from a folder of drone photos on this Mac (minutes); it is added to the open design. */
-export async function photoTerrain(folder: string) {
-  const { desktop } = await import("./persistence");
-  if (!desktop) throw new Error("models from photos are built by the Mac app");
-
-  const { buildTerrain } = await import("./terrain");
-  const before = new Set((currentDoc().references ?? []).map((reference) => reference.id));
-  const r = await said(() => buildTerrain(folder));
-  const added = (currentDoc().references ?? []).filter((x) => !before.has(x.id));
-
-  return { ...r, added: added.map((x) => ({ id: x.id, name: x.name })) };
 }

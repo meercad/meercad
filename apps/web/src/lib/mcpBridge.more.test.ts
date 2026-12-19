@@ -258,7 +258,7 @@ describe("imported meshes", () => {
 });
 
 describe("pictures for the assistant", () => {
-  it("renders views, a motion sheet with a GIF and a drawing sheet", async () => {
+  it("renders views and a drawing sheet, and makes no joints", async () => {
     // The pictures come from the app's own 3D view.
     const { withScreen, renderUi, rebuilt } = await import("../../test/ui");
     const { ViewportView } = await import("../components/ViewportView");
@@ -285,30 +285,23 @@ describe("pictures for the assistant", () => {
     }
 
     await expect(call("render_view", { section: { plane: "AB" } })).rejects.toThrow(/section needs plane/);
-    await call("apply_ops", {
-      ops: [
-        {
-          type: "set_joint",
-          joint: {
-            id: "jz",
-            type: "revolute",
-            a: "ex1",
-            b: "ground",
-            anchor: { axis: { ref: "origin.Z" } },
-            limits: [0, 90],
+    await expect(
+      call("apply_ops", {
+        ops: [
+          {
+            type: "set_joint",
+            joint: {
+              id: "jz",
+              type: "revolute",
+              a: "ex1",
+              b: "ground",
+              anchor: { axis: { ref: "origin.Z" } },
+              limits: [0, 90],
+            },
           },
-        },
-      ],
-    });
-
-    const motion = await call<{ png: string; frames: unknown[]; gif?: string }>("render_motion", {
-      joint: "jz",
-      frames: 3,
-      video: { frames: 4, width: 64, height: 64 },
-    });
-    expect(motion.frames).toHaveLength(3);
-    expect(motion.gif?.length).toBeGreaterThan(0);
-    await expect(call("render_motion", {})).rejects.toThrow(/give a joint/);
+        ],
+      }),
+    ).rejects.toThrow(/no joints, couplings or motions/);
 
     const sheet = await call<{ file: string; scale: string; views: string[] }>("drawing", {
       views: ["front", "top"],

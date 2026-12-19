@@ -1,10 +1,10 @@
-/** What the 3D view shows of a rebuild, the joint symbols, and which feature a pick opens. */
+/** What the 3D view shows of a rebuild, and which feature a pick opens. */
 import { describe, expect, it } from "vitest";
 import type { RebuildOutput } from "@meercad/kernel/client";
-import type { Feature, Joint } from "@meercad/schema";
+import type { Feature } from "@meercad/schema";
 import type { Pick } from "@meercad/viewport";
 import { CUSTOM_PLANE_COLOR } from "../PlaneChooser";
-import { EMPTY_SCENE, featureOfPick, ghostOpacity, jointGlyphsFor, ORIGIN_FRAMES, sceneFor } from "./scene";
+import { EMPTY_SCENE, featureOfPick, ghostOpacity, ORIGIN_FRAMES, sceneFor } from "./scene";
 
 const frame = ORIGIN_FRAMES["origin.XY"]!;
 const sketchView = (id: string) => ({
@@ -107,45 +107,6 @@ describe("sceneFor", () => {
     expect(scene.planes.map((p) => p.size)).toEqual([36, 36, 36]);
     expect([...scene.ghostBodies!]).toEqual([]);
     expect(EMPTY_SCENE.bodies).toEqual([]);
-  });
-});
-
-describe("jointGlyphsFor", () => {
-  const joints = [
-    { id: "j1", type: "revolute", a: "p1", b: "ground" },
-    { id: "j2", type: "slider", a: "p1", b: "p2" },
-    { id: "j3", type: "cylindrical", a: "p2", b: "p3" },
-    { id: "j4", type: "cylindrical", a: "p2", b: "ground" },
-    { id: "j5", type: "revolute", a: "p1", b: "ground", suppressed: true },
-    { id: "j6", type: "revolute", a: "p1", b: "ground" },
-    { id: "j7", type: "revolute", a: "p1", b: "ground" },
-  ] as unknown as Joint[];
-  const at = { origin: [0, 0, 0], axis: [0, 0, 1] };
-  const frames = [
-    { id: "j1", ...at },
-    { id: "j2", ...at },
-    { id: "j3", ...at },
-    { id: "j4", ...at },
-    { id: "j5", ...at },
-    { id: "j6", ...at, error: "no axis" },
-  ] as unknown as RebuildOutput["report"]["joints"];
-
-  it("shows every working joint while the panel is open, a cylindrical one as ring and arrow", () => {
-    const glyphs = jointGlyphsFor(joints, frames, "j2", true);
-
-    expect(glyphs.map((g) => [g.id, g.type, g.parent, g.active])).toEqual([
-      ["j1", "revolute", undefined, false],
-      ["j2", "slider", "p2", true],
-      ["j3.turn", "revolute", "j3~carrier", false],
-      ["j3.slide", "slider", "p3", false],
-      ["j4.turn", "revolute", "j4~carrier", false],
-      ["j4.slide", "slider", undefined, false],
-    ]);
-  });
-
-  it("shows only the joint being edited while symbols are off", () => {
-    expect(jointGlyphsFor(joints, frames, "j1", false).map((g) => g.id)).toEqual(["j1"]);
-    expect(jointGlyphsFor(joints, frames, undefined, false)).toEqual([]);
   });
 });
 
