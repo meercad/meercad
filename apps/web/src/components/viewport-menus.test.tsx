@@ -13,7 +13,6 @@ import { prism } from "../../../../tests/acceptance/meshes";
 import { testCall } from "../lib/mcpBridge";
 import { apply, cancelDialog, closeSketch, currentDoc, getViewport, rebuildNow, useApp } from "../store";
 import { usePrintCheck } from "../lib/printability";
-import { useBeta } from "../lib/beta";
 import { pickMenu, rebuilt, renderUi, withScreen } from "../../test/ui";
 import { ViewportView } from "./ViewportView";
 
@@ -145,15 +144,15 @@ describe("more right-click menus", () => {
     await act(async () => cancelDialog());
   });
 
-  it("offers no strength or topology on a face, even with an old beta switch still on", async () => {
+  it("offers no strength or topology on a face, even with an old beta switch still stored", async () => {
     const entries = () => screen.getAllByRole("menuitem").map((element) => element.textContent ?? "");
 
-    useBeta.setState({ available: true, on: { topology: true } });
+    localStorage.setItem("meercad.beta", JSON.stringify({ topology: true }));
     await clickAt([20, 10, 10], 2);
     expect(entries().some((text) => text.startsWith("Wall thickness"))).toBe(true);
     expect(entries().some((text) => /Strength|Topology/.test(text))).toBe(false);
     await act(async () => void fireEvent.keyDown(window, { key: "Escape" }));
-    useBeta.setState({ available: false, on: {} });
+    localStorage.removeItem("meercad.beta");
   });
 
   it("sketches on a flat face clicked while a new sketch waits for its plane", async () => {

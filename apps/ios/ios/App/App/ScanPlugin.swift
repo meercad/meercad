@@ -400,7 +400,7 @@ enum MeshExport {
         let (count, size) = try writeSTL(corners, to: stl)
         // One picture for the whole scan (what Object Capture makes); anything else stays plain.
         var textured = false
-        if let uv, let picture, uvs.count == scanned, textures.count == 1, #available(iOS 17, *), let jpeg = GLBWriter.jpeg(textures[0]) {
+        if let uv, let picture, uvs.count == scanned, textures.count == 1, let jpeg = JPEGEncoder.data(textures[0]) {
             let key = { (p: SIMD3<Float>) in SIMD3<Int32>((p * 1000).rounded(.toNearestOrAwayFromZero)) }
             var at: [SIMD3<Int32>: SIMD2<Float>] = [:]
             for k in 0..<scanned where at[key(corners[k])] == nil { at[key(corners[k])] = uvs[k] }

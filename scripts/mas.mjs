@@ -211,9 +211,8 @@ const config = {
     target: [{ target: dev ? "mas-dev" : "mas", arch: ["universal"] }],
     bundleShortVersion: VERSION,
     bundleVersion: build,
-    // Copied as is when the two architectures are merged: the .node helpers are already universal,
-    // the photo helper is Apple silicon only (Apple's photogrammetry needs it).
-    x64ArchFiles: "**/native/{*.node,meercad-photos}",
+    // Copied as is when the two architectures are merged: the .node helpers are already universal.
+    x64ArchFiles: "**/native/*.node",
     extendInfo: {
       ElectronTeamID: TEAM,
       ITSAppUsesNonExemptEncryption: false,
@@ -282,10 +281,7 @@ const minimum = spawnSync("defaults", ["read", join(masApp, "Contents/Info"), "L
 }).stdout.trim();
 if (!minimum) fail(`no LSMinimumSystemVersion in ${masApp}`);
 
-// The photo helper is started as a process of its own, only where Apple's photogrammetry runs.
-assertMinOs(masApp, minimum, "macOS", {
-  "Contents/Resources/app.asar.unpacked/dist/native/meercad-photos": "14.0",
-});
+assertMinOs(masApp, minimum, "macOS");
 
 const pkgFile = find(outDir, (n) => n.endsWith(".pkg"));
 if (!pkgFile) fail(`no .pkg in ${outDir}`);

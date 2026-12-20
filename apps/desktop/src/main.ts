@@ -774,90 +774,6 @@ ipcMain.handle("slicers:open", async (_e, p: { slicer: SlicerId; name: string; d
   return { slicer: slicer.name, file };
 });
 
-/**
- * A textured model of an area from a folder of photos (a drone flight), built by the native helper
- * with Apple's photogrammetry. Progress goes to the window as "photos-progress"; null when the user
- * picks no folder. One build at a time; "photos:cancel" stops it.
- */
-let photoBuild: ChildProcess | null = null;
-ipcMain.handle("photos:build", async (event, given?: unknown) => {
-  if (photoBuild) throw new Error("busy");
-
-  const win = windowFor(event.sender);
-  // MEERCAD_PHOTOS_DIR skips the folder dialog (automated tests of the whole build in the app).
-  // An assistant (MCP) names the folder itself.
-  const folder =
-    (typeof given === "string" && given) ||
-    process.env["MEERCAD_PHOTOS_DIR"] ||
-    (
-      await dialog.showOpenDialog(win!, {
-        properties: ["openDirectory"],
-        message: lang === "de" ? "Ordner mit den Fotos" : "Folder with the photos",
-      })
-    ).filePaths[0];
-  if (!folder) return null;
-
-  const helper = join(__dirname, "native", "meercad-photos").replace(
-    `app.asar${sep}`,
-    `app.asar.unpacked${sep}`,
-  );
-  const work = join(app.getPath("temp"), `meercad-photos-${Date.now()}`);
-  const glb = join(work, "model.glb");
-  await mkdir(work, { recursive: true });
-
-  try {
-    const result = await new Promise<Record<string, unknown>>((resolve, reject) => {
-      const child = (photoBuild = spawn(helper, [folder, glb, work, "full"]));
-      let rest = "";
-      let failure = "";
-      child.stdout.on("data", (chunk: Buffer) => {
-        const lines = (rest + chunk.toString()).split("\n");
-        rest = lines.pop() ?? "";
-
-        for (const line of lines) {
-          try {
-            const m = JSON.parse(line) as {
-              progress?: number;
-              step?: string;
-              done?: Record<string, unknown>;
-              error?: string;
-            };
-
-            if (m.progress !== undefined) {
-              event.sender.send("photos-progress", { progress: m.progress, step: m.step });
-              // In the Dock too, so it can be followed from another app.
-              win?.setProgressBar(m.step === "writing" ? 2 : m.progress);
-            }
-
-            if (m.done) resolve(m.done);
-            if (m.error) failure = m.error;
-          } catch {
-            // not a message
-          }
-        }
-      });
-      child.on("error", reject);
-      child.on("exit", (code, signal) =>
-        reject(new Error(signal ? "cancelled" : failure || `the photo helper stopped (${code})`)),
-      );
-    });
-
-    if (win && !win.isFocused()) {
-      new Notification({
-        title: "meerCAD",
-        body: lang === "de" ? "Das Modell aus den Fotos ist fertig." : "The model from the photos is ready.",
-      }).show();
-      app.dock?.bounce("informational");
-    }
-
-    return { ...result, folder: basename(folder), data: new Uint8Array(await readFile(glb)) };
-  } finally {
-    win?.setProgressBar(-1);
-    photoBuild = null;
-    await rm(work, { recursive: true, force: true });
-  }
-});
-ipcMain.handle("photos:cancel", () => void photoBuild?.kill());
 // The page asks for the system's own text editing (a field or selected text has the focus).
 ipcMain.handle("edit:native", (event, cmd: "cut" | "copy" | "paste" | "selectAll") => {
   if (["cut", "copy", "paste", "selectAll"].includes(cmd)) event.sender[cmd]();
@@ -1793,7 +1709,8 @@ function buildMenu(): void {
         },
         { type: "separator" },
         role("reload"),
-        role("toggleDevTools"),
+        // Developer tools only in test builds and development, never in a store or release build.
+        ...(app.isPackaged && CHANNEL === "prod" ? [] : [role("toggleDevTools")]),
         { type: "separator" },
         role("togglefullscreen"),
       ],

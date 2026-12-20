@@ -21,8 +21,7 @@
 		A11CE0000000000000000031 /* StorePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11CE0000000000000000032 /* StorePlugin.swift */; };
 		A11CE00000000000000007C1 /* StoreCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11CE00000000000000007C2 /* StoreCore.swift */; };
 		A11CE0000000000000000041 /* ARPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11CE0000000000000000042 /* ARPlugin.swift */; };
-		A11CE00000000000000006B1 /* TerrainPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11CE00000000000000006B2 /* TerrainPlugin.swift */; };
-		A11CE00000000000000006B3 /* TerrainBuild.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11CE00000000000000006B4 /* TerrainBuild.swift */; };
+		A11CE00000000000000006B3 /* JPEGEncoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11CE00000000000000006B4 /* JPEGEncoder.swift */; };
 		A11CE00000000000000006B5 /* RoomPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11CE00000000000000006B6 /* RoomPlugin.swift */; };
 		A11CE00000000000000006B7 /* AreaScan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11CE00000000000000006B8 /* AreaScan.swift */; };
 		A11CE00000000000000005A1 /* ScanPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11CE00000000000000005A2 /* ScanPlugin.swift */; };
@@ -51,8 +50,7 @@
 		A11CE00000000000000007C2 /* StoreCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreCore.swift; sourceTree = "<group>"; };
 		A11CE0000000000000000042 /* ARPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ARPlugin.swift; sourceTree = "<group>"; };
 		A11CE0000000000000000013 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
-		A11CE00000000000000006B2 /* TerrainPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerrainPlugin.swift; sourceTree = "<group>"; };
-		A11CE00000000000000006B4 /* TerrainBuild.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerrainBuild.swift; sourceTree = "<group>"; };
+		A11CE00000000000000006B4 /* JPEGEncoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JPEGEncoder.swift; sourceTree = "<group>"; };
 		A11CE00000000000000006B6 /* RoomPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomPlugin.swift; sourceTree = "<group>"; };
 		A11CE00000000000000006B8 /* AreaScan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AreaScan.swift; sourceTree = "<group>"; };
 		A11CE00000000000000005A2 /* ScanPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanPlugin.swift; sourceTree = "<group>"; };
@@ -105,8 +103,7 @@
 				A11CE00000000000000005A2 /* ScanPlugin.swift */,
 				A11CE00000000000000006B8 /* AreaScan.swift */,
 				A11CE00000000000000006B6 /* RoomPlugin.swift */,
-				A11CE00000000000000006B4 /* TerrainBuild.swift */,
-				A11CE00000000000000006B2 /* TerrainPlugin.swift */,
+				A11CE00000000000000006B4 /* JPEGEncoder.swift */,
 				A11CE00000000000000005A8 /* MeshSimplify.swift */,
 				A11CE00000000000000005A6 /* LidarScan.swift */,
 				A11CE00000000000000005A4 /* VoxelField.swift */,
@@ -216,8 +213,7 @@
 				A11CE00000000000000005A1 /* ScanPlugin.swift in Sources */,
 				A11CE00000000000000006B7 /* AreaScan.swift in Sources */,
 				A11CE00000000000000006B5 /* RoomPlugin.swift in Sources */,
-				A11CE00000000000000006B3 /* TerrainBuild.swift in Sources */,
-				A11CE00000000000000006B1 /* TerrainPlugin.swift in Sources */,
+				A11CE00000000000000006B3 /* JPEGEncoder.swift in Sources */,
 				A11CE00000000000000005A7 /* MeshSimplify.swift in Sources */,
 				A11CE00000000000000005A5 /* LidarScan.swift in Sources */,
 				A11CE00000000000000005A3 /* VoxelField.swift in Sources */,

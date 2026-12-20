@@ -104,10 +104,6 @@ const api = {
     restore: () => ipcRenderer.invoke("store:call", "restore"),
     manage: () => ipcRenderer.invoke("store:manage"),
   },
-  photos: {
-    build: (folder?: string) => ipcRenderer.invoke("photos:build", folder),
-    cancel: () => ipcRenderer.invoke("photos:cancel"),
-  },
   /** The system's text editing in the focused field: cut, copy, paste, selectAll. */
   editNative: (cmd: string) => ipcRenderer.invoke("edit:native", cmd),
   saveFile: (p: {
@@ -140,7 +136,6 @@ const api = {
       | "projects-changed"
       | "project-saved"
       | "error"
-      | "photos-progress"
       | "store"
       | "ui-scale"
       | "bridge-request"

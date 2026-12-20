@@ -29,7 +29,7 @@ export interface Project extends ProjectMeta {
   doc: MeercadDocument;
 }
 
-/** What the native photo build reports besides the model itself. */
+/** What a native scan of an area reports besides the model itself. */
 export interface TerrainResult {
   photos: number;
   triangles: number;
@@ -121,11 +121,6 @@ interface DesktopApi {
     count(): Promise<number>;
     set(p: { dir: string; move: boolean }): Promise<{ dir: string; moved: number; skipped: number }>;
   };
-  /** A model from a folder of photos the user picks (null: none picked); see lib/terrain. */
-  photos: {
-    build(folder?: string): Promise<(TerrainResult & { folder: string; data: Uint8Array }) | null>;
-    cancel(): Promise<void>;
-  };
   /** The interface size: the choice ("auto" or a factor), what automatic means on this display, the steps. */
   uiScale: {
     get(): Promise<UiScale | null>;
@@ -202,7 +197,6 @@ interface DesktopApi {
   on(channel: "mcp-set-enabled", fn: (arg: boolean) => void): () => void;
   on(channel: "bridge-request", fn: (arg: { callId: number; req: unknown }) => void): () => void;
   on(channel: "release-project", fn: (arg: { callId: number }) => void): () => void;
-  on(channel: "photos-progress", fn: (arg: { progress: number; step: string }) => void): () => void;
   on(channel: "ui-scale", fn: (arg: UiScale) => void): () => void;
   on(channel: "store", fn: (arg: { active: string[] }) => void): () => void;
   /** meerCAD Pro in the Mac App Store build (StoreKit 2); every answer is null in the other builds. */
