@@ -5,14 +5,17 @@
 import { FileCheck, FileText, Info, Scale, ShieldCheck, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import privacy from "../../../../PRIVACY.md?raw";
+import termsEn from "../../../../TERMS.md?raw";
+import termsDe from "../../../../TERMS.de.md?raw";
 import notices from "../../../../THIRD_PARTY_NOTICES.md?raw";
 import lgpl from "../../../../licenses/LGPL-2.1.txt?raw";
 import licenceTexts from "../../../../licenses/THIRD_PARTY_LICENSES.txt?raw";
 import { desktop } from "../lib/persistence";
 import { lang, t } from "../lib/i18n";
-import { termsRecord } from "../lib/termsStore";
 import { Markdown } from "./Markdown";
-import { termsText } from "./TermsGate";
+
+/** The terms of use in the interface language. */
+export const termsText = () => (lang === "de" ? termsDe : termsEn);
 
 type Tab = "about" | "terms" | "privacy" | "licenses";
 
@@ -119,7 +122,6 @@ export function AboutDialog() {
           </>
         ) : tab === "terms" ? (
           <section className="doc">
-            <TermsAccepted />
             <Markdown text={termsText()} />
           </section>
         ) : tab === "privacy" ? (
@@ -146,26 +148,5 @@ export function AboutDialog() {
         )}
       </div>
     </div>
-  );
-}
-
-/** When the user accepted the terms on this device, above the text. */
-function TermsAccepted() {
-  const r = termsRecord();
-  if (!r) return null;
-
-  const at = new Date(r.acceptedAt).toLocaleString(lang === "de" ? "de-DE" : "en-GB", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
-
-  return (
-    <p className="terms-accepted">
-      {t("Accepted on {date} (version {version}, app {app})", {
-        date: at,
-        version: r.version,
-        app: r.appVersion || "–",
-      })}
-    </p>
   );
 }

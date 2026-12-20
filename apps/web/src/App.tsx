@@ -12,8 +12,8 @@ import { FirstRun } from "./components/FirstRun";
 import { HelpPanel } from "./components/Help";
 import { ShortcutHelp } from "./components/ShortcutHelp";
 import { Tour, tourDone } from "./components/Tour";
-import { TermsGate } from "./components/TermsGate";
-import { termsAccepted } from "./lib/termsStore";
+import { FirstNotice, noticeSeen } from "./components/FirstNotice";
+import { AiConsentDialog } from "./components/AiConsentDialog";
 import { Toasts } from "./components/Toasts";
 import { openPalette, TopBar } from "./components/TopBar";
 import { Toolbar } from "./components/Toolbar";
@@ -160,13 +160,12 @@ export function App() {
   const [help, setHelp] = useState(false);
   const [guide, setGuide] = useState(false);
   const [tour, setTour] = useState(false);
-  // First start: the terms of use come before anything else (an assistant's tab only exists once they are
-  // accepted).
-  const [terms, setTerms] = useState(() => !assistantWindow && !termsAccepted());
-  // First time in the editor: offer the introduction tour.
+  // First start: a card with what to know and the way to the terms of use; it blocks nothing.
+  const [notice, setNotice] = useState(() => !assistantWindow && !noticeSeen());
+  // First time in the editor: offer the introduction tour (after the card is put away).
   useEffect(() => {
-    if (!terms && screen === "editor" && !tourDone() && !isCompact() && !assistantWindow) setTour(true);
-  }, [screen, terms]);
+    if (!notice && screen === "editor" && !tourDone() && !isCompact() && !assistantWindow) setTour(true);
+  }, [screen, notice]);
   useEffect(() => {
     const open = () => setGuide((g) => !g);
     window.addEventListener("meercad:help", open);
@@ -193,8 +192,6 @@ export function App() {
     if (assistantWindow) document.documentElement.classList.add("in-assistant-tab");
 
     const offMenu = desktop.on("menu", (cmd) => {
-      // Before the terms of use are accepted, the menu bar does nothing behind them.
-      if (!termsAccepted()) return;
       // While an assistant works on the model, the menu commands wait too.
       if (useApp.getState().aiLock && cmd !== "shortcuts") return;
 
@@ -458,9 +455,6 @@ export function App() {
       if (!event.dataTransfer?.files.length) return;
 
       event.preventDefault();
-      // Nothing is imported behind the terms of use.
-      if (!termsAccepted()) return;
-
       void importFile(event.dataTransfer.files[0]);
     };
 
@@ -523,10 +517,11 @@ export function App() {
       <VersionsDialog />
       <ShareDialog />
       <MaterialPicker />
-      {desktop && !terms ? <FirstRun /> : null}
+      {desktop && !notice ? <FirstRun /> : null}
       <MenuHost />
       <AskHost />
-      {terms ? <TermsGate onAccept={() => setTerms(false)} /> : null}
+      {notice ? <FirstNotice onDone={() => setNotice(false)} /> : null}
+      <AiConsentDialog />
       {debugHud ? <DebugHud /> : null}
     </>
   );

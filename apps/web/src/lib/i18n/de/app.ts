@@ -420,28 +420,33 @@ export default {
   "All licences": "Alle Lizenzen",
   "Privacy policy": "Datenschutzerklärung",
   "No warranty": "Keine Gewährleistung",
-  // components/TermsGate.tsx, AboutDialog.tsx: terms of use (points from lib/terms.ts)
+  // AboutDialog.tsx, FirstNotice.tsx: terms of use and what to know on first start
   "Terms of use": "Nutzungsvereinbarung",
   "tab::Terms": "Vereinbarung",
-  "Text of the terms of use": "Text der Nutzungsvereinbarung",
-  "Please read to the end — the boxes below unlock then.":
-    "Bitte bis zum Ende lesen – danach lassen sich die Haken setzen.",
-  "Thanks for reading. Please confirm each point:": "Danke fürs Lesen. Bitte bestätige jeden Punkt:",
-  "meerCAD can only be used once you accept.": "meerCAD lässt sich erst nach deiner Zustimmung nutzen.",
-  "Accept and get started": "Zustimmen und loslegen",
-  "Accepted on {date} (version {version}, app {app})": "Zugestimmt am {date} (Version {version}, App {app})",
+  "Good to know": "Gut zu wissen",
   "meerCAD is a tool for hobby projects, not certified professional CAD.":
     "meerCAD ist ein Werkzeug für Hobbyprojekte, kein zertifiziertes Profi-CAD.",
   "There is no guarantee that dimensions, calculations or exports are correct.":
     "Es gibt keine Garantie, dass Maße, Berechnungen oder Exporte stimmen.",
-  "I check dimensions, fits and strength myself before I print or use a part.":
-    "Ich prüfe Maße, Passungen und Festigkeit selbst, bevor ich ein Teil drucke oder einsetze.",
-  "I do not use it for safety-critical, load-bearing or medical parts without my own expert check.":
-    "Ich nutze es nicht für sicherheitskritische, tragende oder medizinische Teile ohne eigene fachliche Prüfung.",
-  "The AI assistant can make mistakes; I check what it builds.":
-    "Der KI-Assistent kann Fehler machen; ich prüfe, was er baut.",
-  "I use meerCAD at my own risk and have read the terms of use and the EULA.":
-    "Ich nutze meerCAD auf eigenes Risiko und habe die Nutzungsvereinbarung und die EULA gelesen.",
+  "Check dimensions, fits and strength yourself before you print or use a part.":
+    "Prüf Maße, Passungen und Festigkeit selbst, bevor du ein Teil druckst oder einsetzt.",
+  "Do not use it for safety-critical, load-bearing or medical parts without your own expert check.":
+    "Nutz es nicht für sicherheitskritische, tragende oder medizinische Teile ohne eigene fachliche Prüfung.",
+  "AI assistants can make mistakes: check what they build.":
+    "KI-Assistenten können Fehler machen: prüf, was sie bauen.",
+  "Using meerCAD means you agree to the terms of use.":
+    "Mit der Nutzung von meerCAD stimmst du der Nutzungsvereinbarung zu.",
+  "Got it": "Verstanden",
+  // AiConsentDialog.tsx: permission for AI assistants (MCP)
+  "Allow AI assistants?": "KI-Assistenten erlauben?",
+  "An assistant you connect (e.g. Claude Desktop) can read and change your designs: sketches, dimensions, names, views and renders.":
+    "Ein Assistent, den du verbindest (z. B. Claude Desktop), kann deine Designs lesen und ändern: Skizzen, Maße, Namen, Ansichten und Bilder.",
+  "It sends what it reads to its provider (for Claude: Anthropic), under that provider's terms. meerCAD itself sends nothing.":
+    "Was er liest, schickt er an seinen Anbieter (bei Claude: Anthropic), nach dessen Bedingungen. meerCAD selbst schickt nichts.",
+  "AI can make mistakes: check what it builds. You can withdraw this any time by switching assistants off.":
+    "KI kann Fehler machen: prüf, was sie baut. Du kannst das jederzeit zurücknehmen, indem du Assistenten ausschaltest.",
+  "Don't allow": "Nicht erlauben",
+  Allow: "Erlauben",
   "AI assistants": "KI-Assistenten",
   "Model with Claude via MCP": "Mit Claude über MCP modellieren",
   "Click the plug icon in the top bar and enable **Allow assistants to control meerCAD**.":
@@ -512,8 +517,8 @@ export default {
   connecting: "verbindet",
   off: "aus",
   "Connect AI assistants (MCP)": "KI-Assistenten verbinden (MCP)",
-  "Lets Claude Desktop, Claude Code or any MCP client read and change the open model: create sketches and features, edit parameters, render views, measure and export. Everything stays on this computer.":
-    "Lässt Claude Desktop, Claude Code oder jeden MCP-Client das offene Modell lesen und ändern: Skizzen und Schritte anlegen, Variablen bearbeiten, Ansichten rendern, messen und exportieren. Alles bleibt auf diesem Computer.",
+  "Lets Claude Desktop, Claude Code or any MCP client read and change the open model: create sketches and features, edit parameters, render views, measure and export. The assistant sends what it reads to its provider; meerCAD itself sends nothing.":
+    "Lässt Claude Desktop, Claude Code oder jeden MCP-Client das offene Modell lesen und ändern: Skizzen und Schritte anlegen, Variablen bearbeiten, Ansichten rendern, messen und exportieren. Was der Assistent liest, schickt er an seinen Anbieter; meerCAD selbst schickt nichts.",
   "Allow assistants to control meerCAD": "Assistenten dürfen meerCAD steuern",
   "waiting for an assistant…": "wartet auf einen Assistenten …",
   "Added to Claude Desktop ({file}). Restart Claude Desktop to connect.":

@@ -1,6 +1,6 @@
 # Privacy policy
 
-_Last updated: 11 November 2026. The current version is at https://meercad.app/privacy (German: https://meercad.app/datenschutz, legally binding)._
+_Last updated: 20 December 2026. The current version is at https://meercad.app/privacy (German: https://meercad.app/datenschutz, legally binding)._
 
 ## Short version
 
@@ -26,7 +26,7 @@ If you write to us, we use your address and message to reply (Art. 6(1)(b) or (f
 
 - **Designs** are saved as files in meerCAD's folder in your iCloud Drive (on the Mac, alternatively in a folder you choose), so they appear on all your devices. Apple stores and syncs them under your iCloud account and Apple's terms; without iCloud they stay on the device. They never reach us.
 - **Settings** such as shortcuts, units and display options are stored on your device.
-- **Terms of use:** that you accepted them (their version, the date, the app version and language) is stored only on your device, so the app does not ask again.
+- **AI assistants permission:** whether you allowed assistants (the date and language) is stored only on your device, so the app does not ask again. Switching assistants off withdraws it.
 - **Camera:** if you use a 3D scan, the camera and LiDAR images are processed on your device only and saved as part of your design. Nothing is uploaded.
 - **Sending to a slicer** hands the print file to the slicer app on the same device; meerCAD sends nothing over the network.
 - **Network:** the apps make no network connections of their own. Updates come from the App Store.

@@ -2,6 +2,7 @@ import { Check, Copy, Plug, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { bridgeStatus, onBridgeStatus, setBridgeEnabled } from "../lib/mcpBridge";
+import { askAiConsent, hasAiConsent, withdrawAiConsent } from "../lib/aiConsent";
 import { toast } from "../store";
 import { t } from "../lib/i18n";
 
@@ -69,14 +70,24 @@ export function McpButton() {
                 <div className="dialog-body">
                   <p style={{ margin: 0 }}>
                     {t(
-                      "Lets Claude Desktop, Claude Code or any MCP client read and change the open model: create sketches and features, edit parameters, render views, measure and export. Everything stays on this computer.",
+                      "Lets Claude Desktop, Claude Code or any MCP client read and change the open model: create sketches and features, edit parameters, render views, measure and export. The assistant sends what it reads to its provider; meerCAD itself sends nothing.",
                     )}
                   </p>
                   <label className="checkbox">
                     <input
                       type="checkbox"
                       checked={status !== "off"}
-                      onChange={(event) => setBridgeEnabled(event.target.checked)}
+                      onChange={(event) => {
+                        // On: only with the user's permission (asked first). Off: withdraws it.
+                        if (!event.target.checked) {
+                          setBridgeEnabled(false);
+                          withdrawAiConsent();
+                        } else if (hasAiConsent()) {
+                          setBridgeEnabled(true);
+                        } else {
+                          askAiConsent(true);
+                        }
+                      }}
                     />
                     {t("Allow assistants to control meerCAD")}
                     <span className="muted">

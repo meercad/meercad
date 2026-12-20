@@ -68,7 +68,7 @@ class AppViewController: CAPBridgeViewController {
         // Started by the UI tests (apps/ios/uitests): the page shows its state to them (lib/uitestProbe.ts).
         // (Here, not in webViewConfiguration: Capacitor replaces that configuration's script controller.)
         if ProcessInfo.processInfo.arguments.contains("-meercadUITest") {
-            webView?.configuration.userContentController.addUserScript(WKUserScript(source: "window.__meercadUITest = true; try { localStorage.setItem(\"meercad.tourDone\", \"1\") } catch (e) {}", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            webView?.configuration.userContentController.addUserScript(WKUserScript(source: "window.__meercadUITest = true; try { localStorage.setItem(\"meercad.tourDone\", \"1\"); localStorage.setItem(\"meercad.noticeSeen\", \"1\") } catch (e) {}", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
         bridge?.registerPluginInstance(PencilPlugin())
         bridge?.registerPluginInstance(ScanPlugin())

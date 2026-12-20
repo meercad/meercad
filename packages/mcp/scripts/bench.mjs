@@ -48,16 +48,12 @@ async function waitFor(what, fn, ms = 90000) {
 const dir = mkdtempSync(join(tmpdir(), "meercad-bench-app-"));
 mkdirSync(join(dir, "shared"), { recursive: true });
 
-// Terms of use accepted (apps/web/src/lib/terms.ts: raise the version here with TERMS_VERSION;
-// tests/terms.test.ts checks it).
-const termsAccepted = {
-  version: "2026-11-12",
-  acceptedAt: new Date().toISOString(),
-  appVersion: "bench",
-  lang: "en",
-  points: ["hobby", "accuracy", "check", "safety", "ai", "risk"],
-};
-writeFileSync(join(dir, "shared", "shared.json"), JSON.stringify({ tourDone: true, termsAccepted }));
+// AI assistants allowed, first-start card and tour seen (apps/web/src/lib/aiConsent.ts, FirstNotice.tsx).
+const aiConsent = { acceptedAt: new Date().toISOString(), lang: "en" };
+writeFileSync(
+  join(dir, "shared", "shared.json"),
+  JSON.stringify({ tourDone: true, noticeSeen: true, aiConsent }),
+);
 
 const [webPort, cdpPort, mcpPort] = [await freePort(), await freePort(), await freePort()];
 

@@ -16,8 +16,6 @@ vi.mock("./lib/thumbnails", async (orig) => ({
 import { App } from "./App";
 import { apply, currentDoc, getViewport, newProject, rebuildNow, useApp } from "./store";
 import { rebuilt, renderUi, withScreen } from "../test/ui";
-import { acceptRecord } from "./lib/terms";
-import { saveTerms } from "./lib/termsStore";
 
 const rect: SketchEntity[] = [
   { id: "p1", type: "point", x: 0, y: 0 },
@@ -55,9 +53,7 @@ const distance = () =>
 beforeAll(async () => {
   withScreen(1280, 800);
   localStorage.setItem("meercad.tourDone", "1");
-  // A user who has accepted the terms of use (before that, keys, menu and drops do nothing:
-  // tests/terms-store.test.ts).
-  saveTerms(acceptRecord("test", "en"));
+  localStorage.setItem("meercad.noticeSeen", "1");
 
   const desktop = (window as unknown as { meercadDesktop: { on: (e: string, h: Handler) => () => void } })
     .meercadDesktop;

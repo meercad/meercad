@@ -54,7 +54,7 @@ import {
 } from "@meercad/schema";
 import { filamentsOf, openInSlicer, sketchCurves, usdzFile } from "../components/io";
 import * as tools from "./mcpTools";
-import { requireTerms } from "./termsStore";
+import { requireAiConsent } from "./aiConsent";
 import { mayCreateDesign, openPro } from "./pro";
 import { FREE_DESIGNS } from "./proLimit";
 import { clientLabel } from "./mcpClient";
@@ -338,8 +338,8 @@ const PROJECTLESS = new Set([
  * calls over to it. Older servers keep one tab per session, whose project an open replaces.
  */
 async function route(req: BridgeRequest): Promise<unknown> {
-  // Before the user has accepted the terms of use, no assistant tab opens and nothing is answered.
-  requireTerms();
+  // Before the user has allowed assistants, no assistant tab opens and nothing is answered.
+  requireAiConsent();
 
   const a = desktop?.assistant;
   const named = req.params[PROJECT_PARAM];
@@ -560,8 +560,8 @@ function initUserWindow(): void {
 
 /** In this page: shows who is working, and locks the app while the request changes things. */
 async function serve(req: BridgeRequest): Promise<unknown> {
-  // Nothing for the assistant before the user has accepted the terms of use.
-  requireTerms();
+  // Nothing for the assistant before the user has allowed assistants.
+  requireAiConsent();
 
   const client = clientLabel(req.client);
   const locks = !READS.has(req.method);

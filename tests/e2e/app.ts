@@ -10,7 +10,6 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Page, sleep } from "./cdp.js";
-import { acceptRecord, TERMS_KEY } from "../../apps/web/src/lib/terms.js";
 
 const root = resolve(import.meta.dirname, "../..");
 
@@ -51,7 +50,7 @@ export interface App {
 
 /**
  * `dir`: start again on the folder of an earlier run (stopped with `keep`), as after quitting the app.
- * `shared`: the flags to start with instead of terms accepted and tour seen (tests/e2e/terms.e2e.ts).
+ * `shared`: the flags to start with instead of assistants allowed and first-start card and tour seen.
  * `inspect`: a port for the main process's inspector, to send what the menu bar sends.
  */
 export async function startApp({
@@ -67,14 +66,20 @@ export async function startApp({
   // storage, e.g. the results kept for opening, belongs to the address).
   const webPort = Number(process.env["E2E_WEB_PORT"]) || (await freePort());
   const cdpPort = await freePort();
-  // A Mac where the terms of use are accepted and the tour was seen (the flags every meerCAD on the Mac
-  // shares, here in the temp folder).
+  // A Mac where assistants are allowed and the first-start card and the tour were seen (the flags every
+  // meerCAD on the Mac shares, here in the temp folder).
   mkdirSync(join(dir, "shared"), { recursive: true });
 
   if (!again || shared) {
     writeFileSync(
       join(dir, "shared", "shared.json"),
-      JSON.stringify(shared ?? { tourDone: true, [TERMS_KEY]: acceptRecord("e2e", "en") }),
+      JSON.stringify(
+        shared ?? {
+          tourDone: true,
+          noticeSeen: true,
+          aiConsent: { acceptedAt: new Date().toISOString(), lang: "en" },
+        },
+      ),
     );
   }
 
